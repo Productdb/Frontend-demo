@@ -1,0 +1,344 @@
+'use client'
+
+import * as React from 'react'
+import { clsx } from 'clsx'
+import Link from 'next/link'
+import type { ProductDetail } from '@/lib/mock/productDetail'
+
+function Pill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-xl2 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
+      {children}
+    </span>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="surface p-4">
+      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+      <div className="mt-3 text-sm text-slate-700 dark:text-slate-200">{children}</div>
+    </div>
+  )
+}
+
+const tabs = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'attributes', label: 'Attributes' },
+  { key: 'content', label: 'Content' },
+  { key: 'documents', label: 'Documents' },
+  { key: 'compliance', label: 'Compliance & DPP' },
+  { key: 'certificates', label: 'Certificates' },
+  { key: 'distribution', label: 'Distribution' },
+  { key: 'audit', label: 'Audit' },
+] as const
+
+export function ProductDetailView({ data }: { data: ProductDetail }) {
+  const [active, setActive] = React.useState<(typeof tabs)[number]['key']>('overview')
+
+  const completenessPct = Math.round(data.completeness * 100)
+  const dppPct = Math.round(data.dpp.completeness * 100)
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <p className="text-xs font-semibold text-brand-700 dark:text-brand-200">Product</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">{data.title}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{data.subtitle}</p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Pill>{data.category}</Pill>
+            <Pill>{data.status}</Pill>
+            <Pill>{completenessPct}% completeness</Pill>
+            <Pill>OSPI</Pill>
+          </div>
+
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            <span className="font-semibold">OSPI-code:</span> {data.ospi}
+            <span className="mx-2">•</span>
+            <span className="font-semibold">UUID:</span> {data.uuid}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/products"
+            className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
+          >
+            Terug
+          </Link>
+          <button className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
+            Bewerken
+          </button>
+        </div>
+      </section>
+
+      <div className="surface overflow-hidden p-2">
+        <div className="flex flex-wrap gap-2">
+          {tabs.map(t => (
+            <button
+              key={t.key}
+              onClick={() => setActive(t.key)}
+              className={clsx(
+                'rounded-xl2 px-3 py-2 text-sm font-semibold',
+                active === t.key
+                  ? 'bg-brand-600 text-white shadow-sm'
+                  : 'bg-white/60 text-slate-700 hover:bg-white dark:bg-slate-900/30 dark:text-slate-100'
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {active === 'overview' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <Section title="Description (NL)">{data.descriptions.nl}</Section>
+          <Section title="Description (EN)">{data.descriptions.en}</Section>
+          <Section title="Health">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600 dark:text-slate-300">Completeness</span>
+                <span className="font-semibold">{completenessPct}%</span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800/80">
+                <div className="h-2 rounded-full bg-brand-600" style={{ width: `${completenessPct}%` }} />
+              </div>
+
+              <div className="mt-4 flex items-center justify-between">
+                <span className="text-slate-600 dark:text-slate-300">DPP readiness</span>
+                <span className="font-semibold">{dppPct}%</span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800/80">
+                <div className="h-2 rounded-full bg-brand-600" style={{ width: `${dppPct}%` }} />
+              </div>
+              <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">
+                {data.dpp.required ? 'DPP required for this category.' : 'DPP not required (configurable rule in MVP).'}
+              </p>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {active === 'attributes' && (
+        <div className="surface overflow-hidden">
+          <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
+            In MVP zijn dit statische voorbeeld-attributen (Akeneo-achtige groups). Later voeg je inline editing + rules toe.
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Group</th>
+                  <th className="px-4 py-3">Attribute</th>
+                  <th className="px-4 py-3">Value</th>
+                  <th className="px-4 py-3">Required</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.attributes.map((a, i) => (
+                  <tr
+                    key={`${a.group}-${a.key}-${i}`}
+                    className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40"
+                  >
+                    <td className="px-4 py-3 font-semibold">{a.group}</td>
+                    <td className="px-4 py-3">{a.key}</td>
+                    <td className="px-4 py-3">{a.value}</td>
+                    <td className="px-4 py-3">
+                      {a.required ? (
+                        <span className="rounded-xl2 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                          Yes
+                        </span>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400">No</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {active === 'content' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Section title="Media">
+            <ul className="space-y-2">
+              {data.media.map(m => (
+                <li key={m.id} className="flex items-center justify-between rounded-xl2 border border-slate-200/70 bg-white/60 px-3 py-2 dark:border-slate-800/70 dark:bg-slate-900/30">
+                  <span className="font-semibold">{m.label}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{m.kind}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section title="Branding">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              In ProductDB (blauwe dashboard) toon je branding-informatie die via OSPI beschikbaar is (company-level + product overrides).
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Pill>Company theme</Pill>
+              <Pill>Product overrides</Pill>
+              <Pill>Accessible media</Pill>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {active === 'documents' && (
+        <div className="surface overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Title</th>
+                  <th className="px-4 py-3">Lang</th>
+                  <th className="px-4 py-3">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.documents.map(d => (
+                  <tr key={d.id} className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40">
+                    <td className="px-4 py-3 font-semibold">{d.type}</td>
+                    <td className="px-4 py-3">{d.title}</td>
+                    <td className="px-4 py-3">
+                      <Pill>{d.language}</Pill>
+                    </td>
+                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{d.updatedAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {active === 'compliance' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Section title="DPP readiness">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-600 dark:text-slate-300">Completeness</span>
+              <span className="font-semibold">{dppPct}%</span>
+            </div>
+            <div className="mt-2 h-2 w-full rounded-full bg-slate-200/80 dark:bg-slate-800/80">
+              <div className="h-2 rounded-full bg-brand-600" style={{ width: `${dppPct}%` }} />
+            </div>
+            {data.dpp.missingFields.length > 0 ? (
+              <div className="mt-3">
+                <p className="text-xs font-semibold text-rose-700 dark:text-rose-200">Missing fields</p>
+                <ul className="mt-2 list-disc pl-5 text-sm text-slate-700 dark:text-slate-200">
+                  {data.dpp.missingFields.map(f => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">No missing fields detected in this MVP dataset.</p>
+            )}
+          </Section>
+          <Section title="Policy & audit">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              In MVP toon je compliance status + bewijsstukken. Later voeg je workflows toe: review, third‑party verification en automatische checks per categorie.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Pill>ISO27001-friendly audit</Pill>
+              <Pill>Per-category rules</Pill>
+              <Pill>Evidence docs</Pill>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {active === 'certificates' && (
+        <div className="surface overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Label</th>
+                  <th className="px-4 py-3">Issuer</th>
+                  <th className="px-4 py-3">Valid</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.certificates.map(c => (
+                  <tr key={c.id} className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40">
+                    <td className="px-4 py-3 font-semibold">{c.label}</td>
+                    <td className="px-4 py-3">{c.issuer}</td>
+                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">
+                      {c.validFrom} → {c.validTo}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={clsx(
+                          'rounded-xl2 px-2.5 py-1 text-xs font-semibold',
+                          c.status === 'Valid'
+                            ? 'bg-brand-100 text-brand-700 dark:bg-slate-900/60 dark:text-brand-200'
+                            : c.status === 'Expiring'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200'
+                              : 'bg-rose-100 text-rose-800 dark:bg-rose-500/10 dark:text-rose-200'
+                        )}
+                      >
+                        {c.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {active === 'distribution' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Section title="Partners (read-only MVP)">
+            <ul className="space-y-2">
+              {data.distribution.partners.map(p => (
+                <li key={p.name} className="rounded-xl2 border border-slate-200/70 bg-white/60 p-3 dark:border-slate-800/70 dark:bg-slate-900/30">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">{p.name}</span>
+                    <Pill>{p.role}</Pill>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Shared fields</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {p.sharedFields.map(f => (
+                      <Pill key={f}>{f}</Pill>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section title="Notes">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              In MVP is dit read-only. Post‑MVP komt hier een permissie-matrix per partner (publiek/partner/contract) en ‘request access’ flows.
+            </p>
+          </Section>
+        </div>
+      )}
+
+      {active === 'audit' && (
+        <div className="surface">
+          <ol className="space-y-3">
+            {data.audit.map(a => (
+              <li key={a.id} className="rounded-xl2 border border-slate-200/70 bg-white/60 p-3 dark:border-slate-800/70 dark:bg-slate-900/30">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">{a.action}</p>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{a.at}</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{a.actor}</p>
+                {a.detail && <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{a.detail}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  )
+}
