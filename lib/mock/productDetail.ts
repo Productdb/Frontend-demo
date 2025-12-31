@@ -113,7 +113,7 @@ export function getProductDetailById(id: string): ProductDetail | null {
         },
       ],
     },
-    variants: Array.from({ length: Math.min(12, base.variants) }).map((_, j) => {
+    variants: Array.from({ length: Math.min(12, base.variantCount) }).map((_, j) => {
       const variantNum = String(98765432 + j + idx).slice(-8)
       const version = String(1 + ((j + idx) % 3))
       const checksum = String(100 + ((j * 37 + idx) % 900))

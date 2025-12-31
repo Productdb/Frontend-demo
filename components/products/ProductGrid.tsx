@@ -176,7 +176,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{p.variants}</span>
+                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{p.variantCount}</span>
                       <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">via API</span>
                     </td>
                     <td className="px-4 py-3">

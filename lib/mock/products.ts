@@ -12,7 +12,7 @@ export type Product = {
   status: 'Concept' | 'Active' | 'Shared' | 'Phased out'
   issues: number
   updatedAt: string
-  variants: number
+  variantCount: number
 }
 
 export const products: Product[] = Array.from({ length: 36 }).map((_, i) => {
@@ -37,6 +37,6 @@ export const products: Product[] = Array.from({ length: 36 }).map((_, i) => {
     status,
     issues,
     updatedAt: i % 2 === 0 ? 'Vandaag' : 'Gisteren',
-    variants: 3 + (i % 12),
+    variantCount: 3 + (i % 12),
   }
 })
