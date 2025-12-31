@@ -4,6 +4,7 @@ import * as React from 'react'
 import { clsx } from 'clsx'
 import Link from 'next/link'
 import type { ProductDetail } from '@/lib/mock/productDetail'
+import { OspiCodeBreakdown } from '@/components/ospi/OspiCodeBreakdown'
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
@@ -29,35 +30,69 @@ const tabs = [
   { key: 'documents', label: 'Documents' },
   { key: 'compliance', label: 'Compliance & DPP' },
   { key: 'certificates', label: 'Certificates' },
+  { key: 'variants', label: 'Variants / Series' },
   { key: 'distribution', label: 'Distribution' },
   { key: 'audit', label: 'Audit' },
 ] as const
 
 export function ProductDetailView({ data }: { data: ProductDetail }) {
   const [active, setActive] = React.useState<(typeof tabs)[number]['key']>('overview')
+  const [editing, setEditing] = React.useState(false)
+  const [draft, setDraft] = React.useState(() => {
+    // Persist drafts per head product so admin support mode can fix data quickly.
+    if (typeof window === 'undefined') return null as any
+    const key = `pdb:draft:${data.id}`
+    const raw = window.localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : null
+  })
 
-  const completenessPct = Math.round(data.completeness * 100)
-  const dppPct = Math.round(data.dpp.completeness * 100)
+  const current = (draft ? { ...data, ...draft } : data) as ProductDetail
+
+  const saveDraft = () => {
+    if (typeof window === 'undefined') return
+    const key = `pdb:draft:${data.id}`
+    window.localStorage.setItem(key, JSON.stringify(draft || {}))
+    setEditing(false)
+  }
+
+  const discardDraft = () => {
+    if (typeof window === 'undefined') return
+    const key = `pdb:draft:${data.id}`
+    window.localStorage.removeItem(key)
+    setDraft(null)
+    setEditing(false)
+  }
+
+  const completenessPct = Math.round(current.completeness * 100)
+  const dppPct = Math.round(current.dpp.completeness * 100)
 
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="text-xs font-semibold text-brand-700 dark:text-brand-200">Product</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">{data.title}</h2>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{data.subtitle}</p>
+          {editing ? (
+            <input
+              value={draft?.title ?? current.title}
+              onChange={e => setDraft((d: any) => ({ ...(d || {}), title: e.target.value }))}
+              className="mt-1 w-full max-w-[720px] rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-2xl font-semibold tracking-tight outline-none focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30 md:text-3xl"
+            />
+          ) : (
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">{current.title}</h2>
+          )}
+          <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">{current.subtitle}</p>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <Pill>{data.category}</Pill>
-            <Pill>{data.status}</Pill>
+            <Pill>{current.category}</Pill>
+            <Pill>{current.status}</Pill>
             <Pill>{completenessPct}% completeness</Pill>
             <Pill>OSPI</Pill>
           </div>
 
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">OSPI-code:</span> {data.ospi}
+            <span className="font-semibold">Head product:</span> {current.headCode}
             <span className="mx-2">•</span>
-            <span className="font-semibold">UUID:</span> {data.uuid}
+            <span className="font-semibold">UUID:</span> {current.uuid}
           </p>
         </div>
 
@@ -68,11 +103,33 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
           >
             Terug
           </Link>
-          <button className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
-            Bewerken
-          </button>
+          {!editing ? (
+            <button
+              onClick={() => setEditing(true)}
+              className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+            >
+              Bewerken
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={discardDraft}
+                className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
+              >
+                Annuleren
+              </button>
+              <button
+                onClick={saveDraft}
+                className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+              >
+                Opslaan
+              </button>
+            </>
+          )}
         </div>
       </section>
+
+      <OspiCodeBreakdown headCode={current.headCode} exampleFullCode={current.variants?.[0]?.fullCode} />
 
       <div className="surface overflow-hidden p-2">
         <div className="flex flex-wrap gap-2">
@@ -95,8 +152,38 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
 
       {active === 'overview' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Section title="Description (NL)">{data.descriptions.nl}</Section>
-          <Section title="Description (EN)">{data.descriptions.en}</Section>
+          <Section title="Description (NL)">
+            {editing ? (
+              <textarea
+                value={draft?.descriptions?.nl ?? current.descriptions.nl}
+                onChange={e =>
+                  setDraft((d: any) => ({
+                    ...(d || {}),
+                    descriptions: { ...(d?.descriptions || current.descriptions), nl: e.target.value },
+                  }))
+                }
+                className="min-h-[160px] w-full rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm outline-none focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
+              />
+            ) : (
+              current.descriptions.nl
+            )}
+          </Section>
+          <Section title="Description (EN)">
+            {editing ? (
+              <textarea
+                value={draft?.descriptions?.en ?? current.descriptions.en}
+                onChange={e =>
+                  setDraft((d: any) => ({
+                    ...(d || {}),
+                    descriptions: { ...(d?.descriptions || current.descriptions), en: e.target.value },
+                  }))
+                }
+                className="min-h-[160px] w-full rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm outline-none focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
+              />
+            ) : (
+              current.descriptions.en
+            )}
+          </Section>
           <Section title="Health">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -291,6 +378,46 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {active === 'variants' && (
+        <div className="surface overflow-hidden">
+          <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
+            Variants/series/batches live under this head product. In MVP these are mock records. Creation is API-only to avoid importing millions of instances.
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-3">Full OSPI code</th>
+                  <th className="px-4 py-3">Variant/Series</th>
+                  <th className="px-4 py-3">Version</th>
+                  <th className="px-4 py-3">Checksum</th>
+                  <th className="px-4 py-3">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {current.variants.map(v => (
+                  <tr
+                    key={v.id}
+                    className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40"
+                  >
+                    <td className="px-4 py-3 font-semibold">
+                      <span className="inline-flex max-w-[520px] truncate">{v.fullCode}</span>
+                    </td>
+                    <td className="px-4 py-3">{v.variantOrSeries}</td>
+                    <td className="px-4 py-3">v{v.version}</td>
+                    <td className="px-4 py-3">{v.checksum}</td>
+                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{v.createdAt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-slate-200/70 px-4 py-3 text-xs text-slate-500 dark:border-slate-800/70 dark:text-slate-400">
+            API hint: POST /products/{current.id}/variants (MVP placeholder)
           </div>
         </div>
       )}

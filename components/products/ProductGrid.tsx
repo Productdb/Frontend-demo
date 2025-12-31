@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { clsx } from 'clsx'
 import { Search, SlidersHorizontal, CheckSquare, Square } from 'lucide-react'
 import type { Product } from '@/lib/mock/products'
+import { parseOspiCode } from '@/lib/ospi/parse'
 
 function CompletenessBadge({ value }: { value: number }) {
   const pct = Math.round(value * 100)
@@ -25,10 +26,13 @@ export function ProductGrid({ items }: { items: Product[] }) {
 
   const filtered = React.useMemo(() => {
     return items.filter(p => {
+      const parsed = parseOspiCode(q)
+      const qHead = parsed.headCode
       const matchQ =
         q.trim() === '' ||
         p.title.toLowerCase().includes(q.toLowerCase()) ||
-        p.ospi.toLowerCase().includes(q.toLowerCase()) ||
+        p.headCode.toLowerCase().includes(q.toLowerCase()) ||
+        (qHead ? p.headCode.toLowerCase().includes(qHead.toLowerCase()) : false) ||
         p.uuid.toLowerCase().includes(q.toLowerCase())
       const matchStatus = status === 'All' || p.status === status
       return matchQ && matchStatus
@@ -60,7 +64,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
               <input
                 value={q}
                 onChange={e => setQ(e.target.value)}
-                placeholder="Zoek op titel, OSPI-code, UUID…"
+                placeholder="Zoek op titel, head OSPI-code, UUID (of plak een volledige OSPI-code)…"
                 className="w-full rounded-xl2 border border-slate-200/70 bg-white/70 px-10 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
               />
             </div>
@@ -131,6 +135,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
                 </th>
                 <th className="px-4 py-3">Product</th>
                 <th className="px-4 py-3">Categorie</th>
+                <th className="px-4 py-3">Variants</th>
                 <th className="px-4 py-3">Completeness</th>
                 <th className="px-4 py-3">Issues</th>
                 <th className="px-4 py-3">Status</th>
@@ -161,7 +166,7 @@ export function ProductGrid({ items }: { items: Product[] }) {
                       <Link href={`/products/${p.id}`} className="block">
                         <p className="font-semibold">{p.title}</p>
                         <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-                          {p.ospi}
+                          {p.headCode}
                         </p>
                       </Link>
                     </td>
@@ -169,6 +174,10 @@ export function ProductGrid({ items }: { items: Product[] }) {
                       <span className="rounded-xl2 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
                         {p.category}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{p.variants}</span>
+                      <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">via API</span>
                     </td>
                     <td className="px-4 py-3">
                       <CompletenessBadge value={p.completeness} />

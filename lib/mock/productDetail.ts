@@ -44,6 +44,7 @@ export type ProductDetail = Product & {
   distribution: {
     partners: Array<{ name: string; role: 'Wholesaler' | 'Retailer' | 'App'; sharedFields: string[] }>
   }
+  variants: Array<{ id: string; fullCode: string; variantOrSeries: string; version: string; checksum: string; createdAt: string }>
   audit: ProductAuditItem[]
 }
 
@@ -112,6 +113,20 @@ export function getProductDetailById(id: string): ProductDetail | null {
         },
       ],
     },
+    variants: Array.from({ length: Math.min(12, base.variants) }).map((_, j) => {
+      const variantNum = String(98765432 + j + idx).slice(-8)
+      const version = String(1 + ((j + idx) % 3))
+      const checksum = String(100 + ((j * 37 + idx) % 900))
+      const fullCode = `${base.headCode}-${variantNum}-${version}-${checksum}`
+      return {
+        id: `var_${idx}_${j + 1}`,
+        fullCode,
+        variantOrSeries: variantNum,
+        version,
+        checksum,
+        createdAt: j === 0 ? 'Vandaag' : `${j + 1}d geleden`,
+      }
+    }),
     audit: [
       { id: 'a1', at: '2025-12-29 16:42', actor: 'Data Steward', action: 'Updated attributes', detail: 'Material, Voltage' },
       { id: 'a2', at: '2025-12-20 09:14', actor: 'Compliance', action: 'Uploaded certificate', detail: 'CE PDF' },

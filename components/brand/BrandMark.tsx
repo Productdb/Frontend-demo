@@ -19,6 +19,8 @@ export function BrandMark({ collapsed }: { collapsed: boolean }) {
       />
       {!collapsed && (
         <div className="leading-tight">
+          <p className="text-sm font-bold tracking-tight">ProductDB</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Open OSPI dashboard</p>
         </div>
       )}
     </div>
