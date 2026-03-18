@@ -17,12 +17,7 @@ export function BrandMark({ collapsed }: { collapsed: boolean }) {
         alt="ProductDB"
         className={clsx(collapsed ? 'h-9 w-9' : 'h-8 w-auto')}
       />
-      {!collapsed && (
-        <div className="leading-tight">
-          <p className="text-sm font-bold tracking-tight">ProductDB</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Open OSPI dashboard</p>
-        </div>
-      )}
+
     </div>
   )
 }
