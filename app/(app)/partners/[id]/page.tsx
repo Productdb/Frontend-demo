@@ -1,5 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 
+export const dynamic = 'force-dynamic'
+
 // Next.js (v15+) may provide `params` as an async value in Server Components.
 // See: https://nextjs.org/docs/messages/sync-dynamic-apis
 export default async function PartnerDetailPage({

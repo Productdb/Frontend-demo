@@ -5,6 +5,8 @@ import { adminTenants } from '@/lib/mock/admin/tenants'
 import { AdminPanel } from '@/components/admin/panels/AdminPanel'
 import { StartSupportSessionButton } from '@/components/admin/StartSupportSessionButton'
 
+export const dynamic = 'force-dynamic'
+
 export default async function TenantDetailPage({
   params,
 }: {

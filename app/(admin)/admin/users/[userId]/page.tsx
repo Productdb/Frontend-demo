@@ -4,6 +4,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { adminUsers } from '@/lib/mock/admin/users'
 import { AdminPanel } from '@/components/admin/panels/AdminPanel'
 
+export const dynamic = 'force-dynamic'
+
 export default async function UserDetailPage({
   params,
 }: {
