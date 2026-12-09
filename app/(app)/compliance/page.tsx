@@ -124,6 +124,11 @@ export default async function CompliancePage() {
                       Paspoort aanmaken
                     </ActionButton>
                   )}
+                  {passport && (
+                    <Link href={`/compliance/${p.id}`} className={`${secondaryBtn} mr-2 inline-block`}>
+                      {passport.draft || !passport.published ? 'Invullen' : 'Bekijken'}
+                    </Link>
+                  )}
                   {passport?.draft && v?.publishable && (
                     <ActionButton action={publishPassport.bind(null, p.id)} className={smallPrimary} confirm={`Paspoort van "${p.name}" publiceren? De publieke link toont dan deze versie.`}>
                       Publiceren
@@ -135,7 +140,7 @@ export default async function CompliancePage() {
           })}
         </Table>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          De inhoud van een paspoort invullen gebeurt (nog) via de OSPI API of een import; dit scherm toont de stand van zaken en laat aanmaken en publiceren toe.
+          Klik op &ldquo;Invullen&rdquo; om de gegevens van een paspoort te bewerken. Een import of de OSPI API kan het ook.
         </p>
       </Card>
     </div>

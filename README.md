@@ -38,8 +38,12 @@ Wired to OSPI:
   (OSPI events feed of the last 30 days, own sessions), settings (company profile, company codes,
   users and roles, require two-step sign-in).
 
-All screens of the company app now use OSPI. Sign-ins, user changes and API-key actions do not
-produce OSPI events yet, so the audit page cannot show them.
+- passport editor (`/compliance/[productId]`): a form generated from the passport's DPP profile
+  (text per language, numbers, dates, choices, measurements with units, repeatable rows), saving only
+  the changed fields to the draft, with OSPI's validation shown per field; publish or discard the draft.
+
+All screens of the company app now use OSPI. The audit page shows sign-ins, users, API keys and
+security settings once ospi-rust has security events (ADR-R042).
 Sections that need a permission the person lacks say so instead of failing (403).
 
 ## Notes
