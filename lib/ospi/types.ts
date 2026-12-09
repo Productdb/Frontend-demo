@@ -136,3 +136,135 @@ export type PlatformCategory = {
 export function isMfaChallenge(r: LoginResult): r is MfaChallenge {
   return (r as MfaChallenge).mfaRequired === true
 }
+
+// ---- Phase 2: developers, partners, inbox, documents ----
+
+export type ApiKeyView = {
+  id: string
+  name: string
+  prefix: string
+  permissions: string[]
+  createdBy: string
+  createdAt: string
+  expiresAt?: string | null
+  lastUsedAt?: string | null
+  revokedAt?: string | null
+}
+
+export type CreatedApiKey = { key: string; apiKey: ApiKeyView }
+
+export type WebhookView = {
+  id: string
+  url: string
+  description?: string | null
+  eventTypes: string[]
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type WebhookWithSecret = WebhookView & { secret: string }
+
+export type EventTypeView = { type: string; version: number }
+
+export type PartnerSide = 'SUPPLIER' | 'CUSTOMER'
+export type PartnerAction = 'ACCEPT' | 'REJECT' | 'WITHDRAW' | 'SUSPEND' | 'RESUME' | 'TERMINATE'
+
+export type PartnerConnectionView = {
+  id: string
+  partner: { companyId: string; businessId: string; name: string; country: string }
+  ourSide: PartnerSide
+  status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED' | 'WITHDRAWN' | 'TERMINATED' | string
+  requestedByUs: boolean
+  suspendedByUs: boolean
+  message?: string | null
+  reason?: string | null
+  createdAt: string
+  respondedAt?: string | null
+  endedAt?: string | null
+  allowedActions: PartnerAction[]
+}
+
+export type InvitationView = {
+  id: string
+  email: string
+  ourSide: PartnerSide
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED' | string
+  message?: string | null
+  createdAt: string
+  expiresAt: string
+  acceptedAt?: string | null
+  connectionId?: string | null
+}
+
+export type InvitationCreated = {
+  invitation: InvitationView
+  token: string
+  inviteUrl: string
+  emailQueued: boolean
+}
+
+export type NotificationView = {
+  id: string
+  kind: string
+  title: string
+  body?: string | null
+  data: Record<string, unknown>
+  entityType?: string | null
+  entityId?: string | null
+  readAt?: string | null
+  createdAt: string
+}
+
+export type DataProposal = {
+  id: string
+  productId: string
+  productName: string
+  ospiId?: string | null
+  ownerCompanyId: string
+  ownerCompanyName: string
+  proposerCompanyId: string
+  proposerCompanyName: string
+  fieldKey: string
+  currentValue?: unknown
+  proposedValue: unknown
+  reason?: string | null
+  status: 'PENDING' | 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | string
+  decisionReason?: string | null
+  decidedAt?: string | null
+  createdAt: string
+}
+
+export type DocumentView = {
+  id: string
+  kind: string
+  title: string
+  filename: string
+  contentType: string
+  sizeBytes: number
+  sha256: string
+  audience: 'PUBLIC' | 'RESTRICTED' | string
+  language?: string | null
+  productId?: string | null
+  publicUrl?: string | null
+  removedAt?: string | null
+  replacedBy?: string | null
+  replacesId?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type DocumentPage = { data: DocumentView[]; meta: PageMeta }
+
+export const DOCUMENT_KINDS = [
+  'DATASHEET',
+  'MANUAL',
+  'SAFETY_DATA_SHEET',
+  'DECLARATION_OF_CONFORMITY',
+  'CERTIFICATE',
+  'INSTALLATION_GUIDE',
+  'WARRANTY',
+  'TEST_REPORT',
+  'IMAGE',
+  'OTHER',
+] as const

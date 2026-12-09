@@ -41,3 +41,18 @@ export async function softly<T>(p: Promise<T>, fallback: T): Promise<T> {
     return fallback
   }
 }
+
+export const FORBIDDEN = Symbol('forbidden')
+
+/**
+ * For a whole section of a page that needs a permission the person may lack
+ * (e.g. webhooks:manage): FORBIDDEN on 403, so the page can say so instead of failing.
+ */
+export async function unlessForbidden<T>(p: Promise<T>): Promise<T | typeof FORBIDDEN> {
+  try {
+    return await p
+  } catch (e) {
+    if (e instanceof OspiError && e.status === 403) return FORBIDDEN
+    throw e
+  }
+}

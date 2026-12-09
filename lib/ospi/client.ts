@@ -22,6 +22,8 @@ export type OspiRequest = {
   token?: string
   query?: Record<string, string | number | boolean | undefined | null>
   body?: unknown
+  /** Multipart body (file uploads). Takes the place of `body`. */
+  form?: FormData
   /** Sent as Idempotency-Key so a retried write never runs twice (ADR-R015). */
   idempotencyKey?: string
 }
@@ -38,13 +40,13 @@ export async function ospiRequest<T>(path: string, req: OspiRequest = {}): Promi
 
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (req.token) headers.Authorization = `Bearer ${req.token}`
-  if (req.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (req.body !== undefined && !req.form) headers['Content-Type'] = 'application/json'
   if (req.idempotencyKey) headers['Idempotency-Key'] = req.idempotencyKey
 
   const res = await fetch(url, {
     method: req.method || 'GET',
     headers,
-    body: req.body !== undefined ? JSON.stringify(req.body) : undefined,
+    body: req.form ?? (req.body !== undefined ? JSON.stringify(req.body) : undefined),
     cache: 'no-store',
   })
 
