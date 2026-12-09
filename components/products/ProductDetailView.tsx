@@ -42,7 +42,7 @@ type SaveFn = (
 ) => Promise<{ ok: true } | { ok: false; error: string }>
 
 // Tabs with OSPI data today; the others follow in later phases.
-const liveTabs = new Set(['overview', 'attributes', 'variants'])
+const liveTabs = new Set(['overview', 'attributes', 'variants', 'documents'])
 
 export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSave?: SaveFn }) {
   const router = useRouter()
@@ -336,7 +336,7 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
         </div>
       )}
 
-      {!live && active === 'documents' && (
+      {active === 'documents' && (
         <div className="surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -352,7 +352,15 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
                 {data.documents.map(d => (
                   <tr key={d.id} className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40">
                     <td className="px-4 py-3 font-semibold">{d.type}</td>
-                    <td className="px-4 py-3">{d.title}</td>
+                    <td className="px-4 py-3">
+                      {live ? (
+                        <a href={`/api/documents/${d.id}/content`} className="hover:underline">
+                          {d.title}
+                        </a>
+                      ) : (
+                        d.title
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <Pill>{d.language}</Pill>
                     </td>

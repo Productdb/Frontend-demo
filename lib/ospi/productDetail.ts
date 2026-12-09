@@ -1,8 +1,8 @@
 import type { ProductDetail } from '@/lib/mock/productDetail'
-import { categoryName, formatDate, statusLabel } from './format'
-import type { ProductAttributes, ProductView } from './types'
+import { categoryName, formatDate, kindLabel, statusLabel } from './format'
+import type { DocumentView, ProductAttributes, ProductView } from './types'
 
-function show(v: unknown): string {
+export function show(v: unknown): string {
   if (v === null || v === undefined) return '—'
   if (typeof v === 'string') return v
   if (typeof v === 'number' || typeof v === 'boolean') return String(v)
@@ -18,10 +18,15 @@ function show(v: unknown): string {
 
 /**
  * OSPI data in the shape the existing ProductDetailView expects. Sections OSPI does not feed
- * yet (media, documents, certificates, distribution, audit) stay empty; the view marks them
+ * yet (media, certificates, distribution, audit) stay empty; the view marks them
  * as coming in a later phase.
  */
-export function toProductDetail(p: ProductView, attrs: ProductAttributes | null, variants: ProductView[]): ProductDetail {
+export function toProductDetail(
+  p: ProductView,
+  attrs: ProductAttributes | null,
+  variants: ProductView[],
+  documents: DocumentView[] = []
+): ProductDetail {
   const c = attrs?.completeness
   const missing = new Set(c?.missingRequired ?? [])
   const attributeRows = Object.entries(attrs?.attributes ?? {}).map(([code, v]) => ({
@@ -49,7 +54,13 @@ export function toProductDetail(p: ProductView, attrs: ProductAttributes | null,
     descriptions: { nl: p.description ?? '', en: '' },
     attributes: attributeRows,
     media: [],
-    documents: [],
+    documents: documents.map(d => ({
+      id: d.id,
+      type: kindLabel(d.kind) as ProductDetail['documents'][number]['type'],
+      title: d.title,
+      language: (d.language ?? '—').toUpperCase() as ProductDetail['documents'][number]['language'],
+      updatedAt: formatDate(d.updatedAt),
+    })),
     dpp: { required: false, completeness: 0, missingFields: [] },
     certificates: [],
     distribution: { partners: [] },

@@ -27,9 +27,15 @@ OSPI directly: server components and server actions do, with the signed-in perso
 Tenancy is OSPI's: a person belongs to one or more companies, the topbar switcher calls
 `/auth/switch-company`, and OSPI's row level security keeps companies apart.
 
-Wired to OSPI (phase 1): login + MFA, logout, company switcher, products list (search, status,
-paging, completeness), product detail (attributes, variants, edit name/description), new product.
-Other pages still show demo data from `lib/mock`.
+Wired to OSPI:
+- phase 1: login + MFA, logout, company switcher, products list (search, status, paging,
+  completeness), product detail (attributes, variants, documents, edit name/description), new product;
+- phase 2: developers (API keys, webhooks), partners (connections, requests, invitations),
+  action inbox (notifications, data proposals), documents (list, upload, download, remove),
+  quality center (completeness of the newest 100 products).
+
+Dashboard, compliance, audit and settings still show demo data from `lib/mock`.
+Sections that need a permission the person lacks say so instead of failing (403).
 
 ## Notes
 - Branding logos are in `public/brand/` (provided).
