@@ -13,7 +13,7 @@ function Chip({ children, tone = 'neutral' }: { children: React.ReactNode; tone?
 }
 
 export function OspiCodeBreakdown({ headCode, exampleFullCode }: { headCode: string; exampleFullCode?: string }) {
-  const parsed = React.useMemo(() => parseOspiCode(exampleFullCode || ''), [exampleFullCode])
+  const parsed = React.useMemo(() => parseOspiCode(exampleFullCode || headCode), [exampleFullCode, headCode])
 
   const headParts = headCode.split('-').filter(Boolean)
   const head = {
@@ -41,9 +41,9 @@ export function OspiCodeBreakdown({ headCode, exampleFullCode }: { headCode: str
         <div className="md:text-right">
           <p className="text-sm font-semibold">Variants / series (created via API)</p>
           <div className="mt-2 flex flex-wrap gap-2 md:justify-end">
-            <Chip>{parsed.variantOrSeries || '98765432'}</Chip>
-            <Chip>{parsed.version ? `v${parsed.version}` : 'v1'}</Chip>
-            <Chip>{parsed.checksum || '487'}</Chip>
+            <Chip>{parsed.variantOrSeries || '0000'}</Chip>
+            {parsed.version && <Chip>{`v${parsed.version}`}</Chip>}
+            <Chip>{parsed.checksum || '—'}</Chip>
           </div>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
             Avoid importing millions of instances in UI: create variants/series/batches via the API.

@@ -27,6 +27,10 @@ export type ProductAuditItem = {
 }
 
 export type ProductDetail = Product & {
+  /** Set for data from OSPI: unwired sections show a placeholder, saving goes to the API. */
+  live?: boolean
+  /** OSPI product version, sent back on save (optimistic locking). */
+  version?: number
   subtitle: string
   descriptions: {
     nl: string

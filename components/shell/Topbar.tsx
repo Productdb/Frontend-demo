@@ -3,20 +3,24 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Moon, Sun, Search, Bell, Menu } from 'lucide-react'
+import { Moon, Sun, Search, Bell, Menu, LogOut } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { clsx } from 'clsx'
+import { logout, switchCompany } from '@/app/actions/session'
+import type { ShellSession } from '@/components/shell/AppShell'
 
-const entityOptions = [
-  { id: 'ospi-main', label: 'ProductDB vzw (Main)' },
-  { id: 'ospi-east', label: 'Entiteit – Oost' },
-  { id: 'ospi-west', label: 'Entiteit – West' },
-]
-
-export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
+export function Topbar({ onToggleSidebar, session }: { onToggleSidebar: () => void; session: ShellSession }) {
   const { theme, setTheme } = useTheme()
   const pathname = usePathname()
-  const [entity, setEntity] = React.useState(entityOptions[0].id)
+  const [switching, startSwitch] = React.useTransition()
+  const entityOptions = session.companies.some(c => c.id === session.company.id)
+    ? session.companies
+    : [session.company, ...session.companies]
+
+  const onSwitch = (companyId: string) => {
+    if (companyId === session.company.id) return
+    startSwitch(() => switchCompany(companyId))
+  }
 
   const title = React.useMemo(() => {
     if (pathname?.startsWith('/products')) return 'Producten'
@@ -65,8 +69,9 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           </div>
 
           <select
-            value={entity}
-            onChange={e => setEntity(e.target.value)}
+            value={session.company.id}
+            onChange={e => onSwitch(e.target.value)}
+            disabled={switching || entityOptions.length < 2}
             className={clsx(
               'hidden rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm shadow-sm outline-none hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30 md:inline-flex'
             )}
@@ -74,7 +79,7 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
           >
             {entityOptions.map(o => (
               <option key={o.id} value={o.id}>
-                {o.label}
+                {o.name}
               </option>
             ))}
           </select>
@@ -99,8 +104,19 @@ export function Topbar({ onToggleSidebar }: { onToggleSidebar: () => void }) {
             className="inline-flex items-center gap-2 rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30 dark:text-slate-100"
           >
             <span className="h-7 w-7 rounded-xl2 bg-brand-100 text-brand-700 dark:bg-slate-900/70 dark:text-brand-200" />
-            <span className="hidden md:inline">Admin</span>
+            <span className="hidden md:inline">{session.company.name}</span>
           </Link>
+
+          <form action={logout}>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center rounded-xl2 border border-slate-200/70 bg-white/70 px-2.5 py-2 text-slate-700 shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30 dark:text-slate-100"
+              aria-label="Afmelden"
+              title="Afmelden"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
         </div>
       </div>
     </header>

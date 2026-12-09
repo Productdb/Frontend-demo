@@ -1,17 +1,21 @@
 import { notFound } from 'next/navigation'
 import { ProductDetailView } from '@/components/products/ProductDetailView'
-import { getProductDetailById } from '@/lib/mock/productDetail'
+import { ospi, ospiOrNull, softly } from '@/lib/ospi/server'
+import { toProductDetail } from '@/lib/ospi/productDetail'
+import type { DocumentPage, ProductAttributes, ProductView } from '@/lib/ospi/types'
+import { saveProduct } from './actions'
 
-// Next.js (v15+) may provide `params` as an async value in Server Components.
-// See: https://nextjs.org/docs/messages/sync-dynamic-apis
-export default async function ProductDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const data = getProductDetailById(id)
-  if (!data) return notFound()
+  // OSPI takes the product id or its OSPI code here.
+  const product = await ospiOrNull<ProductView>(`/api/v1/products/${encodeURIComponent(id)}`)
+  if (!product) return notFound()
 
-  return <ProductDetailView data={data} />
+  const [attrs, variants, docs] = await Promise.all([
+    softly<ProductAttributes | null>(ospi(`/api/v1/products/${product.id}/attributes`), null),
+    softly<ProductView[]>(ospi(`/api/v1/products/${product.id}/variants`), []),
+    softly<DocumentPage | null>(ospi(`/api/v1/documents`, { query: { productId: product.id, pageSize: 100 } }), null),
+  ])
+
+  return <ProductDetailView data={toProductDetail(product, attrs, variants, docs?.data ?? [])} onSave={saveProduct} />
 }

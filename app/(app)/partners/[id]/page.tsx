@@ -1,44 +1,58 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { PartnerActions } from '@/components/partners/PartnerActions'
+import { Badge, Card, secondaryBtn } from '@/components/ui/kit'
+import { formatDate, partnerRole, statusBadge } from '@/lib/ospi/format'
+import { ospiOrNull } from '@/lib/ospi/server'
+import type { PartnerConnectionView } from '@/lib/ospi/types'
 
-// Next.js (v15+) may provide `params` as an async value in Server Components.
-// See: https://nextjs.org/docs/messages/sync-dynamic-apis
-export default async function PartnerDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
+export default async function PartnerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const c = await ospiOrNull<PartnerConnectionView>(`/api/v1/partners/${encodeURIComponent(id)}`)
+  if (!c) return notFound()
+  const s = statusBadge(c.status)
+
+  const facts: Array<[string, React.ReactNode]> = [
+    ['OSPI business id', <code key="b">{c.partner.businessId}</code>],
+    ['Land', c.partner.country],
+    ['Rol', partnerRole(c.ourSide)],
+    ['Status', <Badge key="s" tone={s.tone}>{s.label}</Badge>],
+    ['Aangevraagd door', c.requestedByUs ? 'Ons' : c.partner.name],
+    ['Aangevraagd op', formatDate(c.createdAt)],
+    ['Beantwoord op', formatDate(c.respondedAt)],
+  ]
+  if (c.status === 'SUSPENDED') facts.push(['Gepauzeerd door', c.suspendedByUs ? 'Ons' : c.partner.name])
+  if (c.endedAt) facts.push(['Beëindigd op', formatDate(c.endedAt)])
+  if (c.message) facts.push(['Bericht', c.message])
+  if (c.reason) facts.push(['Reden', c.reason])
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Partner"
-        title={`Partner ${id}`}
-        subtitle="Permissies, datagroepen, entiteiten en audit (MVP)."
+        title={c.partner.name}
+        subtitle={`${partnerRole(c.ourSide)} in je OSPI-netwerk`}
+        actions={
+          <Link href="/partners" className={secondaryBtn}>
+            Terug
+          </Link>
+        }
       />
-
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 surface p-4">
-          <p className="text-sm font-semibold">Datatoegang</p>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Configureer welke field groups deze partner mag zien (Public, Partner, Contractual...).
-          </p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {['Public product info', 'Documents', 'Certificates', 'DPP fields'].map(x => (
-              <div key={x} className="rounded-xl2 border border-slate-200/70 bg-white/70 p-4 dark:border-slate-800/70 dark:bg-slate-900/30">
-                <p className="text-sm font-semibold">{x}</p>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Scope: read</p>
+        <Card title="Verbinding" className="lg:col-span-2">
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {facts.map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">{k}</dt>
+                <dd className="mt-0.5 text-sm">{v}</dd>
               </div>
             ))}
-          </div>
-        </div>
-        <div className="surface p-4">
-          <p className="text-sm font-semibold">Requests</p>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pending field access request: Documents.</p>
-          <div className="mt-4 flex gap-2">
-            <button className="rounded-xl2 bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">Approve</button>
-            <button className="rounded-xl2 border border-slate-200/70 bg-white/70 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30 dark:text-slate-100">Reject</button>
-          </div>
-        </div>
+          </dl>
+        </Card>
+        <Card title="Acties" subtitle={c.allowedActions.length ? undefined : 'Geen acties mogelijk in deze status.'}>
+          <PartnerActions c={c} />
+        </Card>
       </div>
     </div>
   )
