@@ -82,7 +82,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               })}
             </Table>
             <Notice tone="info">
-              Aanmeldingen, gebruikers- en API-keybeheer zitten nog niet in deze log: OSPI maakt daar (nog) geen events voor. Het volledige auditlogboek per bedrijf vraagt een endpoint in ospi-rust.
+              De log toont de laatste 30 dagen. Aanmeldingen, gebruikers, API-keys en beveiligingsinstellingen verschijnen hier vanaf de OSPI-versie met beveiligingsevents; wat daarvoor gebeurde staat er niet in.
             </Notice>
           </div>
         )}

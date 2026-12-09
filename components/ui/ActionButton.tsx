@@ -15,6 +15,7 @@ export function ActionButton({
   confirm,
   askReason,
   reasonRequired,
+  disabled,
 }: {
   action: (reason?: string) => Promise<ActionResult<unknown>>
   children: React.ReactNode
@@ -22,6 +23,7 @@ export function ActionButton({
   confirm?: string
   askReason?: string
   reasonRequired?: boolean
+  disabled?: boolean
 }) {
   const router = useRouter()
   const [pending, start] = React.useTransition()
@@ -73,8 +75,8 @@ export function ActionButton({
     <span className="inline-flex flex-col gap-1">
       <button
         type="button"
-        disabled={pending}
-        className={className}
+        disabled={pending || disabled}
+        className={`${className ?? ''} disabled:cursor-not-allowed disabled:opacity-50`}
         onClick={() => {
           if (askReason) return setAsking(true)
           if (confirm && !window.confirm(confirm)) return

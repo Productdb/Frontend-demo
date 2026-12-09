@@ -7,7 +7,7 @@ export type OspiErrorBody = {
   code: string
   message: string
   field?: string | null
-  details?: Record<string, unknown> | null
+  details?: unknown
   requestId?: string | null
 }
 
@@ -340,3 +340,37 @@ export type PassportView = {
   createdAt: string
   updatedAt: string
 }
+
+export type Labels = Record<string, string>
+
+export type TypeSpec = {
+  dataType: 'STRING' | 'TEXT' | 'INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'DATE' | 'DATE_TIME' | 'ENUM' | 'MEASUREMENT' | 'URL' | 'EMAIL' | 'ARRAY' | 'OBJECT'
+  rules?: {
+    min?: number
+    max?: number
+    decimals?: number
+    maxLength?: number
+    pattern?: string
+    localizable?: boolean
+    options?: { code: string; labels?: Labels }[]
+    dimension?: string
+    unit?: string
+    items?: TypeSpec
+    minItems?: number
+    maxItems?: number
+    fields?: { key: string; spec: TypeSpec; required?: boolean }[]
+  }
+}
+
+export type ProfileField = { key: string; label: Labels; description?: Labels; spec: TypeSpec; required: boolean; audience: 'PUBLIC' | 'RESTRICTED' }
+
+export type ProfileSection = { key: string; label: Labels; fields: ProfileField[] }
+
+export type DppProfile = {
+  code: string
+  version: number
+  status: string
+  definition: { code: string; version: number; name: Labels; description?: Labels; sections: ProfileSection[] }
+}
+
+export type UnitView = { code: string; dimension: string }

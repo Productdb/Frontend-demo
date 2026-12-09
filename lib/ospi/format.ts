@@ -75,3 +75,6 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} kB`
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
+
+/** A label in Dutch, else English, else any language. */
+export const label = (l?: Record<string, string> | null, fallback = '') => l?.nl ?? l?.en ?? Object.values(l ?? {})[0] ?? fallback

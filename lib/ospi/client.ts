@@ -6,6 +6,7 @@ export class OspiError extends Error {
   code: string
   field?: string | null
   requestId?: string | null
+  details?: unknown
 
   constructor(status: number, body: OspiErrorBody | null) {
     super(body?.message || `OSPI API answered ${status}`)
@@ -14,6 +15,7 @@ export class OspiError extends Error {
     this.code = body?.code || `HTTP_${status}`
     this.field = body?.field
     this.requestId = body?.requestId
+    this.details = body?.details
   }
 }
 

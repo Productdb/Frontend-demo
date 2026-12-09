@@ -62,6 +62,25 @@ const labels: Record<string, string> = {
   'batch.created': 'Batch aangemaakt',
   'shipment.sent': 'Zending verstuurd',
   'shipment.received': 'Zending ontvangen',
+  'user.signed_in': 'Aangemeld',
+  'user.mfa_changed': 'Tweestapsaanmelding gewijzigd',
+  'session.reuse_detected': 'Hergebruikte sessie geblokkeerd',
+  'company.security_changed': 'Beveiligingsinstelling gewijzigd',
+  'member.added': 'Gebruiker toegevoegd',
+  'member.updated': 'Gebruiker gewijzigd',
+  'member.removed': 'Gebruiker verwijderd',
+  'member.joined': 'Uitnodiging aanvaard',
+  'member.declined': 'Uitnodiging geweigerd',
+  'api_key.created': 'API-key aangemaakt',
+  'api_key.revoked': 'API-key ingetrokken',
+  'company_code.requested': 'Bedrijfscode aangevraagd',
+  'company_code.retired': 'Bedrijfscode stopgezet',
+}
+
+const mfaChanges: Record<string, string> = {
+  ENABLED: 'aangezet',
+  DISABLED: 'uitgezet',
+  RECOVERY_CODES_RENEWED: 'nieuwe herstelcodes',
 }
 
 /** "product.created" → "Product aangemaakt"; unknown types stay as they are. */
@@ -77,8 +96,12 @@ export function describeEvent(type: string): string {
 export function eventSubject(e: OspiEvent): string | null {
   const d = e.data as Record<string, unknown> | null | undefined
   if (!d || typeof d !== 'object') return null
-  const name = d.name ?? d.title ?? d.legalName
-  const code = d.ospiId ?? d.ospiCode
+  if (e.type === 'user.mfa_changed' && typeof d.change === 'string') return mfaChanges[d.change] ?? d.change
+  if (e.type === 'company.security_changed' && typeof d.requireMfa === 'boolean')
+    return d.requireMfa ? 'Tweestapsaanmelding verplicht' : 'Tweestapsaanmelding niet meer verplicht'
+  if (e.type === 'user.signed_in') return d.mfa ? 'met tweestapsaanmelding' : null
+  const name = d.name ?? d.title ?? d.legalName ?? d.displayName ?? d.code
+  const code = d.ospiId ?? d.ospiCode ?? d.email ?? (typeof d.prefix === 'string' ? `${d.prefix}…` : null)
   return [name, code].filter(v => typeof v === 'string' && v).join(' · ') || null
 }
 
@@ -88,5 +111,7 @@ export function eventLink(e: OspiEvent): string | null {
   if (r.type === 'product') return `/products/${r.id}`
   if (r.type === 'document') return '/documents'
   if (r.type === 'passport') return '/compliance'
+  if (r.type === 'member' || r.type === 'company_code' || r.type === 'company') return '/settings'
+  if (r.type === 'api_key') return '/developers'
   return null
 }
