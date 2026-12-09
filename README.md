@@ -6,15 +6,35 @@ Next.js (App Router) dashboard UI inspired by Tairo-like layout (without copying
 
 ```bash
 npm install
+cp .env.example .env.local   # OSPI_API_URL: the OSPI API (public surface)
 npm run dev
 ```
 
-Open: http://localhost:3000
+Open: http://localhost:3000 and sign in with an OSPI account.
+
+## How it talks to OSPI
+
+ProductDB is a thin layer on top of the OSPI API (`BrickeVD/ospi-rust`). The browser never calls
+OSPI directly: server components and server actions do, with the signed-in person's token.
+
+- `lib/ospi/client.ts`: one typed call to OSPI (errors become `OspiError`, optional `Idempotency-Key`).
+- `lib/ospi/server.ts`: `ospi()` for server code: reads the token from the cookie, sends you to `/login` on 401.
+- `lib/ospi/session.ts`: the session lives in httpOnly cookies (`pdb_at`, `pdb_rt`, `pdb_exp`).
+- `proxy.ts`: guards app pages and refreshes the access token before it expires. OSPI refresh
+  tokens work once, so parallel requests share one refresh (per server process).
+- `app/actions/session.ts`: sign-in (with two-step sign-in), sign-out, switching company.
+
+Tenancy is OSPI's: a person belongs to one or more companies, the topbar switcher calls
+`/auth/switch-company`, and OSPI's row level security keeps companies apart.
+
+Wired to OSPI (phase 1): login + MFA, logout, company switcher, products list (search, status,
+paging, completeness), product detail (attributes, variants, edit name/description), new product.
+Other pages still show demo data from `lib/mock`.
 
 ## Notes
 - Branding logos are in `public/brand/` (provided).
 - Primary theme is blue via CSS variables in `app/globals.css`.
-- No real authentication yet: `/login` is demo.
+- `/admin` still uses the demo cookie guard (`pdb_admin=1`); platform administration lives in the OSPI admin portal.
 - Stock/commerce is intentionally excluded (post-MVP).
 
 ## Main pages

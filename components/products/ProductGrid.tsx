@@ -4,10 +4,25 @@ import * as React from 'react'
 import Link from 'next/link'
 import { clsx } from 'clsx'
 import { Search, SlidersHorizontal, CheckSquare, Square } from 'lucide-react'
-import type { Product } from '@/lib/mock/products'
-import { parseOspiCode } from '@/lib/ospi/parse'
+import { useRouter } from 'next/navigation'
+import { statusLabels } from '@/lib/ospi/format'
+import type { ProductStatus } from '@/lib/ospi/types'
 
-function CompletenessBadge({ value }: { value: number }) {
+export type ProductRow = {
+  id: string
+  ospiId: string
+  name: string
+  category: string
+  /** 0..1, or null when OSPI could not tell. */
+  completeness: number | null
+  /** Missing required + outdated attribute values. */
+  issues: number | null
+  status: string
+  updatedAt: string
+}
+
+function CompletenessBadge({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-xs text-slate-400">—</span>
   const pct = Math.round(value * 100)
   const tone = value >= 0.8 ? 'good' : value >= 0.6 ? 'warn' : 'crit'
   const cls =
@@ -19,25 +34,46 @@ function CompletenessBadge({ value }: { value: number }) {
   return <span className={clsx('rounded-xl2 px-2.5 py-1 text-xs font-semibold', cls)}>{pct}%</span>
 }
 
-export function ProductGrid({ items }: { items: Product[] }) {
-  const [q, setQ] = React.useState('')
-  const [status, setStatus] = React.useState<'All' | Product['status']>('All')
+export function ProductGrid({
+  items,
+  total,
+  page,
+  pageSize,
+  q: initialQ,
+  status,
+}: {
+  items: ProductRow[]
+  total: number
+  page: number
+  pageSize: number
+  q: string
+  status?: ProductStatus
+}) {
+  const router = useRouter()
+  const [q, setQ] = React.useState(initialQ)
   const [selected, setSelected] = React.useState<Record<string, boolean>>({})
+  const filtered = items
 
-  const filtered = React.useMemo(() => {
-    return items.filter(p => {
-      const parsed = parseOspiCode(q)
-      const qHead = parsed.headCode
-      const matchQ =
-        q.trim() === '' ||
-        p.title.toLowerCase().includes(q.toLowerCase()) ||
-        p.headCode.toLowerCase().includes(q.toLowerCase()) ||
-        (qHead ? p.headCode.toLowerCase().includes(qHead.toLowerCase()) : false) ||
-        p.uuid.toLowerCase().includes(q.toLowerCase())
-      const matchStatus = status === 'All' || p.status === status
-      return matchQ && matchStatus
-    })
-  }, [items, q, status])
+  // Search and filters run in OSPI: they live in the URL, so a reload or a shared link keeps them.
+  const href = (changes: { q?: string; status?: string; page?: number }) => {
+    const params = new URLSearchParams()
+    const nextQ = changes.q ?? initialQ
+    const nextStatus = 'status' in changes ? changes.status : status
+    const nextPage = changes.page ?? 1
+    if (nextQ) params.set('q', nextQ)
+    if (nextStatus) params.set('status', nextStatus)
+    if (nextPage > 1) params.set('page', String(nextPage))
+    const qs = params.toString()
+    return qs ? `/products?${qs}` : '/products'
+  }
+
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    // A pasted full OSPI code is searched as is: OSPI matches the exact identifier.
+    router.push(href({ q: q.trim() }))
+  }
+
+  const lastPage = Math.max(1, Math.ceil(total / pageSize))
 
   const selectedIds = React.useMemo(
     () => Object.entries(selected).filter(([, v]) => v).map(([id]) => id),
@@ -58,13 +94,13 @@ export function ProductGrid({ items }: { items: Product[] }) {
     <div className="space-y-4">
       <div className="surface p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-1 items-center gap-2">
+          <form onSubmit={onSearch} className="flex flex-1 items-center gap-2">
             <div className="relative w-full max-w-[560px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={q}
                 onChange={e => setQ(e.target.value)}
-                placeholder="Zoek op titel, head OSPI-code, UUID (of plak een volledige OSPI-code)…"
+                placeholder="Zoek op naam of plak een volledige OSPI-code… (Enter)"
                 className="w-full rounded-xl2 border border-slate-200/70 bg-white/70 px-10 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
               />
             </div>
@@ -72,17 +108,18 @@ export function ProductGrid({ items }: { items: Product[] }) {
               <SlidersHorizontal className="h-4 w-4" />
               Filters
             </button>
-          </div>
+          </form>
 
           <div className="flex flex-wrap gap-2">
             <select
-              value={status}
-              onChange={e => setStatus(e.target.value as any)}
+              value={status ?? 'All'}
+              onChange={e => router.push(href({ status: e.target.value === 'All' ? undefined : e.target.value }))}
               className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm shadow-sm outline-none hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
             >
-              {['All', 'Concept', 'Active', 'Shared', 'Phased out'].map(s => (
+              <option value="All">Alle statussen</option>
+              {(Object.keys(statusLabels) as ProductStatus[]).map(s => (
                 <option key={s} value={s}>
-                  {s === 'All' ? 'Alle statussen' : s}
+                  {statusLabels[s]}
                 </option>
               ))}
             </select>
@@ -135,7 +172,6 @@ export function ProductGrid({ items }: { items: Product[] }) {
                 </th>
                 <th className="px-4 py-3">Product</th>
                 <th className="px-4 py-3">Categorie</th>
-                <th className="px-4 py-3">Variants</th>
                 <th className="px-4 py-3">Completeness</th>
                 <th className="px-4 py-3">Issues</th>
                 <th className="px-4 py-3">Status</th>
@@ -143,6 +179,13 @@ export function ProductGrid({ items }: { items: Product[] }) {
               </tr>
             </thead>
             <tbody>
+              {filtered.length === 0 && (
+                <tr className="border-t border-slate-200/70 dark:border-slate-800/70">
+                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                    {initialQ || status ? 'Geen producten gevonden voor deze zoekopdracht.' : 'Nog geen producten. Maak je eerste product aan.'}
+                  </td>
+                </tr>
+              )}
               {filtered.map(p => {
                 const isSel = !!selected[p.id]
                 return (
@@ -164,9 +207,9 @@ export function ProductGrid({ items }: { items: Product[] }) {
                     </td>
                     <td className="px-4 py-3">
                       <Link href={`/products/${p.id}`} className="block">
-                        <p className="font-semibold">{p.title}</p>
-                        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
-                          {p.headCode}
+                        <p className="font-semibold">{p.name}</p>
+                        <p className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
+                          {p.ospiId}
                         </p>
                       </Link>
                     </td>
@@ -176,15 +219,11 @@ export function ProductGrid({ items }: { items: Product[] }) {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{p.variantCount}</span>
-                      <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">via API</span>
-                    </td>
-                    <td className="px-4 py-3">
                       <CompletenessBadge value={p.completeness} />
                     </td>
                     <td className="px-4 py-3">
-                      <span className={clsx('text-sm font-semibold', p.issues === 0 ? 'text-slate-500 dark:text-slate-400' : 'text-rose-700 dark:text-rose-200')}>
-                        {p.issues}
+                      <span className={clsx('text-sm font-semibold', !p.issues ? 'text-slate-500 dark:text-slate-400' : 'text-rose-700 dark:text-rose-200')}>
+                        {p.issues ?? '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3">{p.status}</td>
@@ -196,10 +235,30 @@ export function ProductGrid({ items }: { items: Product[] }) {
           </table>
         </div>
         <div className="flex items-center justify-between border-t border-slate-200/70 bg-white/50 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:bg-slate-950/10 dark:text-slate-300">
-          <p>{filtered.length} producten</p>
+          <p>
+            {total} producten{total > 0 && ` · pagina ${page} van ${lastPage}`}
+          </p>
           <div className="flex gap-2">
-            <button className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-xs font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30">Vorige</button>
-            <button className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-xs font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30">Volgende</button>
+            <Link
+              href={href({ page: page - 1 })}
+              aria-disabled={page <= 1}
+              className={clsx(
+                'rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-xs font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30',
+                page <= 1 && 'pointer-events-none opacity-50'
+              )}
+            >
+              Vorige
+            </Link>
+            <Link
+              href={href({ page: page + 1 })}
+              aria-disabled={page >= lastPage}
+              className={clsx(
+                'rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-xs font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30',
+                page >= lastPage && 'pointer-events-none opacity-50'
+              )}
+            >
+              Volgende
+            </Link>
           </div>
         </div>
       </div>

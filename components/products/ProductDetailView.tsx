@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { clsx } from 'clsx'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { ProductDetail } from '@/lib/mock/productDetail'
 import { OspiCodeBreakdown } from '@/components/ospi/OspiCodeBreakdown'
 
@@ -35,12 +36,24 @@ const tabs = [
   { key: 'audit', label: 'Audit' },
 ] as const
 
-export function ProductDetailView({ data }: { data: ProductDetail }) {
+type SaveFn = (
+  id: string,
+  input: { name: string; description: string; version: number }
+) => Promise<{ ok: true } | { ok: false; error: string }>
+
+// Tabs with OSPI data today; the others follow in later phases.
+const liveTabs = new Set(['overview', 'attributes', 'variants'])
+
+export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSave?: SaveFn }) {
+  const router = useRouter()
+  const live = data.live === true
   const [active, setActive] = React.useState<(typeof tabs)[number]['key']>('overview')
   const [editing, setEditing] = React.useState(false)
+  const [saving, setSaving] = React.useState(false)
+  const [saveError, setSaveError] = React.useState<string | null>(null)
   const [draft, setDraft] = React.useState(() => {
-    // Persist drafts per head product so admin support mode can fix data quickly.
-    if (typeof window === 'undefined') return null as any
+    // Demo data: drafts persist per head product in localStorage. OSPI data saves to the API.
+    if (live || typeof window === 'undefined') return null as any
     const key = `pdb:draft:${data.id}`
     const raw = window.localStorage.getItem(key)
     return raw ? JSON.parse(raw) : null
@@ -48,7 +61,25 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
 
   const current = (draft ? { ...data, ...draft } : data) as ProductDetail
 
-  const saveDraft = () => {
+  const saveDraft = async () => {
+    if (live && onSave) {
+      setSaving(true)
+      setSaveError(null)
+      const res = await onSave(data.id, {
+        name: draft?.title ?? data.title,
+        description: draft?.descriptions?.nl ?? data.descriptions.nl,
+        version: data.version ?? 0,
+      })
+      setSaving(false)
+      if (!res.ok) {
+        setSaveError(res.error)
+        return
+      }
+      setDraft(null)
+      setEditing(false)
+      router.refresh()
+      return
+    }
     if (typeof window === 'undefined') return
     const key = `pdb:draft:${data.id}`
     window.localStorage.setItem(key, JSON.stringify(draft || {}))
@@ -56,6 +87,12 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
   }
 
   const discardDraft = () => {
+    setSaveError(null)
+    if (live) {
+      setDraft(null)
+      setEditing(false)
+      return
+    }
     if (typeof window === 'undefined') return
     const key = `pdb:draft:${data.id}`
     window.localStorage.removeItem(key)
@@ -120,14 +157,21 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
               </button>
               <button
                 onClick={saveDraft}
-                className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700"
+                disabled={saving}
+                className="rounded-xl2 bg-brand-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60"
               >
-                Opslaan
+                {saving ? 'Opslaan…' : 'Opslaan'}
               </button>
             </>
           )}
         </div>
       </section>
+
+      {saveError && (
+        <p role="alert" className="rounded-xl2 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:bg-rose-500/10 dark:text-rose-200">
+          {saveError}
+        </p>
+      )}
 
       <OspiCodeBreakdown headCode={current.headCode} exampleFullCode={current.variants?.[0]?.fullCode} />
 
@@ -150,9 +194,15 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       </div>
 
+      {live && !liveTabs.has(active) && (
+        <div className="surface p-6 text-sm text-slate-600 dark:text-slate-300">
+          Dit onderdeel wordt in een volgende fase aan OSPI gekoppeld.
+        </div>
+      )}
+
       {active === 'overview' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Section title="Description (NL)">
+          <Section title={live ? 'Beschrijving' : 'Description (NL)'}>
             {editing ? (
               <textarea
                 value={draft?.descriptions?.nl ?? current.descriptions.nl}
@@ -165,9 +215,10 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
                 className="min-h-[160px] w-full rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm outline-none focus:border-brand-300 focus:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
               />
             ) : (
-              current.descriptions.nl
+              current.descriptions.nl || (live ? <span className="text-slate-400">Geen beschrijving.</span> : null)
             )}
           </Section>
+          {!live && (
           <Section title="Description (EN)">
             {editing ? (
               <textarea
@@ -184,6 +235,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
               current.descriptions.en
             )}
           </Section>
+          )}
           <Section title="Health">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -194,6 +246,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
                 <div className="h-2 rounded-full bg-brand-600" style={{ width: `${completenessPct}%` }} />
               </div>
 
+              {!live && (<>
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-slate-600 dark:text-slate-300">DPP readiness</span>
                 <span className="font-semibold">{dppPct}%</span>
@@ -204,6 +257,12 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
               <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">
                 {data.dpp.required ? 'DPP required for this category.' : 'DPP not required (configurable rule in MVP).'}
               </p>
+              </>)}
+              {live && (
+                <p className="pt-2 text-xs text-slate-500 dark:text-slate-400">
+                  {data.issues === 0 ? 'Alle verplichte attributen van de categorie zijn ingevuld.' : `${data.issues} verplichte attributen ontbreken of zijn verouderd.`}
+                </p>
+              )}
             </div>
           </Section>
         </div>
@@ -212,7 +271,9 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
       {active === 'attributes' && (
         <div className="surface overflow-hidden">
           <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
-            In MVP zijn dit statische voorbeeld-attributen (Akeneo-achtige groups). Later voeg je inline editing + rules toe.
+            {live
+              ? 'Attribuutwaarden uit OSPI. Ontbrekende verplichte attributen volgen uit de OSPI-categorie.'
+              : 'In MVP zijn dit statische voorbeeld-attributen (Akeneo-achtige groups). Later voeg je inline editing + rules toe.'}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -250,7 +311,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'content' && (
+      {!live && active === 'content' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title="Media">
             <ul className="space-y-2">
@@ -275,7 +336,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'documents' && (
+      {!live && active === 'documents' && (
         <div className="surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -304,7 +365,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'compliance' && (
+      {!live && active === 'compliance' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title="DPP readiness">
             <div className="flex items-center justify-between">
@@ -340,7 +401,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'certificates' && (
+      {!live && active === 'certificates' && (
         <div className="surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -422,7 +483,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'distribution' && (
+      {!live && active === 'distribution' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title="Partners (read-only MVP)">
             <ul className="space-y-2">
@@ -450,7 +511,7 @@ export function ProductDetailView({ data }: { data: ProductDetail }) {
         </div>
       )}
 
-      {active === 'audit' && (
+      {!live && active === 'audit' && (
         <div className="surface">
           <ol className="space-y-3">
             {data.audit.map(a => (
