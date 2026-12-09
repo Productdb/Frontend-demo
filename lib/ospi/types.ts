@@ -130,6 +130,7 @@ export type PlatformCategory = {
   status: string
   parentId?: string | null
   dppRequired: boolean
+  dppDeadline?: string | null
   productCount: number
 }
 
@@ -268,3 +269,74 @@ export const DOCUMENT_KINDS = [
   'IMAGE',
   'OTHER',
 ] as const
+
+// ---- Phase 3: settings, audit, compliance ----
+
+export type MemberView = {
+  userId: string
+  membershipId: string
+  email: string
+  displayName: string
+  status: 'ACTIVE' | 'INVITED' | 'DISABLED' | string
+  roles: string[]
+  createdAt: string
+}
+
+export type RoleView = { id: string; name: string; system: boolean; permissions: string[] }
+
+export type MfaStatus = { enabled: boolean; enabledAt?: string | null; pending: boolean; recoveryCodesLeft: number }
+
+export type SessionView = {
+  id: string
+  companyId: string
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  mfa: boolean
+  current: boolean
+  userAgent?: string | null
+}
+
+export type OspiEvent = {
+  id: string
+  type: string
+  sequence: number
+  occurredAt: string
+  companyId: string
+  resource?: { type: string; id?: string | null } | null
+  subject?: { type: string; id?: string | null } | null
+  source?: { actorId?: string | null; apiKeyId?: string | null; organizationId: string; systemId: string } | null
+  data?: unknown
+}
+
+export type EventFeed = { data: OspiEvent[]; nextAfter?: number | null }
+
+export type PassportIssue = { path: string; code: string; message: string; severity: string; layer: string }
+
+export type PassportVersionView = {
+  version: number
+  status: 'DRAFT' | 'PUBLISHED' | 'SUPERSEDED' | 'SUSPENDED' | string
+  data: Record<string, unknown>
+  publishedAt?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type PassportView = {
+  id: string
+  productId: string
+  ospiId: string
+  profile: { code: string; version: number }
+  discoverable: boolean
+  publicUrl: string
+  draft?: PassportVersionView | null
+  published?: PassportVersionView | null
+  validation?: {
+    publishable: boolean
+    errors: PassportIssue[]
+    warnings: PassportIssue[]
+    completeness: { requiredFilled: number; requiredTotal: number; filled: number; total: number; percent: number }
+  } | null
+  createdAt: string
+  updatedAt: string
+}

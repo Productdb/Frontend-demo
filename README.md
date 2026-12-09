@@ -32,9 +32,14 @@ Wired to OSPI:
   completeness), product detail (attributes, variants, documents, edit name/description), new product;
 - phase 2: developers (API keys, webhooks), partners (connections, requests, invitations),
   action inbox (notifications, data proposals), documents (list, upload, download, remove),
-  quality center (completeness of the newest 100 products).
+  quality center (completeness of the newest 100 products);
+- phase 3: dashboard (real counts, recent products and activity), compliance & DPP (passport status,
+  completeness and DPP obligation for the newest 100 products; create and publish passports), audit
+  (OSPI events feed of the last 30 days, own sessions), settings (company profile, company codes,
+  users and roles, require two-step sign-in).
 
-Dashboard, compliance, audit and settings still show demo data from `lib/mock`.
+All screens of the company app now use OSPI. Sign-ins, user changes and API-key actions do not
+produce OSPI events yet, so the audit page cannot show them.
 Sections that need a permission the person lacks say so instead of failing (403).
 
 ## Notes
