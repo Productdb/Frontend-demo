@@ -37,7 +37,7 @@ export default async function ProductDetailPage({
   if (!product) return notFound()
   const pid = product.id
 
-  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses] = await Promise.all([
+  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses, axes, revision] = await Promise.all([
     softly<ProductAttributes | null>(ospi(`/api/v1/products/${pid}/attributes`), null),
     softly<ProductView[]>(ospi(`/api/v1/products/${pid}/variants`), []),
     softly<DocumentPage | null>(ospi(`/api/v1/documents`, { query: { productId: pid, pageSize: 100 } }), null),
@@ -50,6 +50,9 @@ export default async function ProductDetailPage({
     softly<PartnerConnectionView[] | null>(ospi(`/api/v1/partners`), null),
     softly<ProductVersionSummary[]>(ospi(`/api/v1/products/${pid}/versions`), []),
     softly<StatusChangeView[]>(ospi(`/api/v1/products/${pid}/status-history`), []),
+    softly<{ attribute: string; names: Record<string, string> | null; dataType: string }[]>(ospi(`/api/v1/products/${pid}/variant-axes`), []),
+    // Batches and serials need a published revision (404 NO_PUBLISHED_REVISION when there is none).
+    softly<{ id: string } | null>(ospiOrNull(`/api/v1/products/${pid}/revisions/current`), null),
   ])
   const profile = await softly<DppProfileView | null>(
     ospiOrNull(`/api/v1/dpp/profiles/${encodeURIComponent(passport?.profile.code ?? 'GENERIC')}`, {
@@ -59,7 +62,13 @@ export default async function ProductDetailPage({
   )
 
   // Names for the ENUM values the product already has, so the table shows names, not codes.
-  const filledEnums = template.filter(r => r.dataType === 'ENUM' && attrs?.attributes?.[r.attribute] != null).map(r => r.attribute)
+  const axisEnums = axes.filter(a => a.dataType === 'ENUM').map(a => a.attribute)
+  const filledEnums = [
+    ...new Set([
+      ...template.filter(r => r.dataType === 'ENUM' && attrs?.attributes?.[r.attribute] != null).map(r => r.attribute),
+      ...axisEnums,
+    ]),
+  ]
   const enumNames = filledEnums.length ? await softly(loadEnumOptions(filledEnums), {}) : {}
 
   const documents = docs?.data ?? []
@@ -106,8 +115,34 @@ export default async function ProductDetailPage({
         ),
         compliance: <PassportPanel productId={pid} passport={passport} profile={profile} />,
         certificates: <CertificatesPanel documents={documents} passport={passport} />,
-        variants: <SeriesPanel batches={batches} serials={serials} />,
-        distribution: <DistributionPanel offers={offers} partners={partners ? partners.filter(p => p.status === 'ACTIVE').length : null} />,
+        variants: (
+          <SeriesPanel
+            productId={pid}
+            productName={product.name}
+            isVariant={!!product.parentId}
+            axes={axes.map(a => {
+              const t = template.find(r => r.attribute === a.attribute)
+              return {
+                attribute: a.attribute,
+                name: (a.names && (a.names.nl || a.names.en || Object.values(a.names)[0])) || a.attribute,
+                dataType: a.dataType,
+                unit: t?.unit,
+                options: enumNames[a.attribute],
+              }
+            })}
+            hasRevision={revision !== null}
+            batches={batches}
+            serials={serials}
+          />
+        ),
+        distribution: (
+          <DistributionPanel
+            productId={pid}
+            productCode={product.ospiId}
+            offers={offers}
+            partners={partners ? partners.filter(p => p.status === 'ACTIVE').length : null}
+          />
+        ),
         audit: <AuditPanel versions={versions} statuses={statuses} />,
       }}
     />

@@ -39,14 +39,14 @@ export function OspiCodeBreakdown({ headCode, exampleFullCode }: { headCode: str
         </div>
 
         <div className="md:text-right">
-          <p className="text-sm font-semibold">Variants / series (created via API)</p>
+          <p className="text-sm font-semibold">Variants / series</p>
           <div className="mt-2 flex flex-wrap gap-2 md:justify-end">
             <Chip>{parsed.variantOrSeries || '0000'}</Chip>
             {parsed.version && <Chip>{`v${parsed.version}`}</Chip>}
             <Chip>{parsed.checksum || '—'}</Chip>
           </div>
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Avoid importing millions of instances in UI: create variants/series/batches via the API.
+            Losse varianten, batches en serienummers voeg je toe op de tab Variants / Series; grote aantallen via de API.
           </p>
         </div>
       </div>

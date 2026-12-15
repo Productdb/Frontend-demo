@@ -485,7 +485,7 @@ export function ProductDetailView({
         <div className="surface overflow-hidden">
           <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
             {live
-              ? `Varianten van dit product (${current.variants.length}). Varianten, batches en serienummers maak je via de API, niet in de UI.`
+              ? `Varianten van dit product (${current.variants.length}). Hieronder voeg je varianten, batches en serienummers toe; grote aantallen gaan best via de API.`
               : 'Variants/series/batches live under this head product. In MVP these are mock records. Creation is API-only to avoid importing millions of instances.'}
           </div>
           {!(live && current.variants.length === 0) && (
