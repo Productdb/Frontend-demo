@@ -13,6 +13,24 @@ const button =
 const ghost =
   'rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-1.5 text-sm font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30'
 
+/** Filled from the product's versions and calculations (tab Versies, samenstelling & CO₂). */
+const FROM_VERSIONS = new Set(['materials.composition', 'sustainability.carbon_footprint_kg_co2e', 'sustainability.carbon_footprint_method'])
+
+/** A value taken over from the versions tab, as read-only text. */
+function derivedText(key: string, v: unknown): string {
+  if (v === null || v === undefined || v === '') return ''
+  if (key === 'materials.composition' && Array.isArray(v)) {
+    return v
+      .map(i => {
+        const o = (i ?? {}) as { material?: string; share_percent?: number }
+        return `${o.material ?? '?'} ${o.share_percent ?? '?'}%`
+      })
+      .join(' · ')
+  }
+  if (key === 'sustainability.carbon_footprint_kg_co2e') return `${v} kg CO₂e`
+  return String(v)
+}
+
 const label = (l: Record<string, string> | null | undefined, fallback: string) => (l && (l.nl || l.en || Object.values(l)[0])) || fallback
 
 /** A stored passport value as form text. */
@@ -207,8 +225,8 @@ export function PassportPanel({
             </button>
             <button
               className={button}
-              disabled={busy !== null || changed.length > 0 || !passport.draft || v?.publishable === false}
-              title={changed.length > 0 ? 'Sla eerst je wijzigingen op.' : !passport.draft ? 'Er is geen concept om te publiceren.' : undefined}
+              disabled={busy !== null || changed.length > 0 || (!passport.draft && !passport.published) || v?.publishable === false}
+              title={changed.length > 0 ? 'Sla eerst je wijzigingen op.' : !passport.draft && !passport.published ? 'Er is geen concept om te publiceren.' : !passport.draft ? 'Publiceert opnieuw met de laatste samenstelling en CO₂ uit Versies.' : undefined}
               onClick={() => run('publish', () => publishPassport(productId), 'Paspoort gepubliceerd.')}
             >
               {busy === 'publish' ? 'Publiceren…' : 'Publiceren'}
@@ -230,7 +248,7 @@ export function PassportPanel({
               <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-rose-700 dark:text-rose-300">
                 {v.errors.map((e, i) => (
                   <li key={i}>
-                    {e.path}: {e.message}
+                    {e.path}: {FROM_VERSIONS.has(e.path) ? 'vul dit in bij Versies, samenstelling & CO₂ en publiceer die versie.' : e.message}
                   </li>
                 ))}
               </ul>
@@ -242,8 +260,9 @@ export function PassportPanel({
       </div>
 
       <p className="surface p-4 text-sm text-slate-600 dark:text-slate-300">
-        Certificaten en documenten beheer je in de tabs Certificaten en Documenten: de paspoortpagina toont ze automatisch, per productversie. Duurzaamheidscijfers die je hier invult
-        (recyclage, energieklasse, CO₂, repareerbaarheid) verschijnen op de paspoortpagina onder Duurzaamheid.
+        Elk gegeven vul je op één plaats in. Samenstelling en CO₂ komen uit de tab Versies, samenstelling &amp; CO₂; certificaten en documenten uit hun eigen tabs.
+        Bij het publiceren neemt het paspoort de gepubliceerde samenstelling en CO₂ automatisch over. De overige cijfers hier (recyclage, energieklasse, levensduur,
+        repareerbaarheid) verschijnen op de paspoortpagina onder Duurzaamheid.
       </p>
 
       {sections.length === 0 && (
@@ -261,6 +280,30 @@ export function PassportPanel({
               const set = (t: string) => setValues(prev => ({ ...prev, [k]: t }))
               const issue = issueFor(k)
               const t = f.spec.dataType
+              if (FROM_VERSIONS.has(k)) {
+                const shown = derivedText(k, before)
+                return (
+                  <div key={k} className={t === 'ARRAY' ? 'md:col-span-2' : undefined}>
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {label(f.label, f.key)}
+                      {f.required && <span className="ml-1 text-amber-700">*</span>}
+                    </span>
+                    <div className="mt-1 rounded-xl2 border border-dashed border-slate-200/70 bg-slate-50/70 px-2.5 py-1.5 text-sm dark:border-slate-800/70 dark:bg-slate-900/30">
+                      {shown || <span className="text-slate-400">Nog niets gepubliceerd</span>}
+                    </div>
+                    <span className="mt-0.5 block text-xs text-slate-400">
+                      Komt automatisch uit de tab Versies, samenstelling &amp; CO₂ (gepubliceerde versie en berekening).
+                    </span>
+                    {issue && (
+                      <span className="mt-0.5 block text-xs text-rose-700 dark:text-rose-300">
+                        {k === 'materials.composition'
+                          ? 'Vul de samenstelling in bij Versies, samenstelling & CO₂ en publiceer die versie.'
+                          : issue.message}
+                      </span>
+                    )}
+                  </div>
+                )
+              }
               const options = (f.spec.rules?.options ?? []) as { code: string; labels?: Record<string, string> }[]
               // A list holds several inputs and buttons, so it cannot sit inside one <label>.
               const Wrap = t === 'ARRAY' ? 'div' : 'label'
