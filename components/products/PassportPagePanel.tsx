@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Badge, Card, dangerBtn, inputCls, Notice, primaryBtn, secondaryBtn } from '@/components/ui/kit'
-import type { DocumentView, ItemMaintenanceView, ItemOwnerView, MaintenanceTask, PageDetails, RelationshipView, SerialView } from '@/lib/ospi/types'
+import type { DocumentView, FoodInfo, ItemMaintenanceView, ItemOwnerView, MaintenanceTask, Nutrition, PageDetails, PageLink, RelationshipView, SerialView } from '@/lib/ospi/types'
 import {
   addLink,
   addMaintenance,
@@ -161,6 +161,10 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
   const router = useRouter()
   const [d, setD] = React.useState(details)
   const [plan, setPlan] = React.useState<MaintenanceTask[]>(details.maintenancePlan)
+  const [features, setFeatures] = React.useState((details.sustainabilityFeatures ?? []).join('\n'))
+  const [care, setCare] = React.useState((details.careInstructions ?? []).join('\n'))
+  const [links, setLinks] = React.useState<PageLink[]>(details.links ?? [])
+  const [food, setFood] = React.useState<FoodInfo | null>(details.food ?? null)
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null)
   const [pending, start] = React.useTransition()
   const set = <K extends keyof PageDetails>(k: K, v: PageDetails[K]) => setD(x => ({ ...x, [k]: v }))
@@ -181,6 +185,11 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
         showCarbonFootprint: d.showCarbonFootprint,
         endOfLife: d.endOfLife || null,
         maintenancePlan: plan.filter(t => t.title.trim() !== ''),
+        sustainabilityFeatures: lines(features),
+        careInstructions: lines(care),
+        showComposition: d.showComposition ?? false,
+        links: links.filter(l => l.title.trim() !== '' || l.url.trim() !== ''),
+        food,
       })
       setMsg(r.ok ? { ok: true, text: 'Bewaard. De publieke pagina toont het binnen een minuut.' } : { ok: false, text: r.error })
       if (r.ok) router.refresh()
@@ -221,6 +230,16 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
           <input type="checkbox" checked={d.showCarbonFootprint} onChange={e => set('showCarbonFootprint', e.target.checked)} />
           Gepubliceerde CO₂-voetafdruk tonen
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={d.showComposition ?? false} onChange={e => set('showComposition', e.target.checked)} />
+          Materiaalsamenstelling tonen (tabblad Samenstelling &amp; CO₂)
+        </label>
+        <Field label="Duurzaamheidskenmerken" hint="Eén per regel, bv. Vrij van PFAS. Max. 20." className="md:col-span-2">
+          <textarea className={inputCls} rows={3} value={features} onChange={e => setFeatures(e.target.value)} placeholder={'Vrij van PFAS\nReparatie door gebruiker mogelijk'} />
+        </Field>
+        <Field label="Verzorging" hint="Eén per regel, bv. wasvoorschriften. Komt bij Onderhoud. Max. 12." className="md:col-span-2">
+          <textarea className={inputCls} rows={2} value={care} onChange={e => setCare(e.target.value)} placeholder={'Wassen op 30 °C\nNiet in de droogkast'} />
+        </Field>
       </div>
 
       <div className="mt-4">
@@ -281,10 +300,153 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
           </button>
         </div>
       </div>
+      <LinksEditor links={links} setLinks={setLinks} />
+      <FoodEditor food={food} setFood={setFood} />
       <button type="button" className={`${primaryBtn} mt-4`} disabled={pending} onClick={save}>
         {pending ? 'Bewaren…' : 'Bewaren'}
       </button>
     </Card>
+  )
+}
+
+const lines = (v: string) => v.split('\n').map(x => x.trim()).filter(Boolean)
+
+const WEB_KINDS: [string, string][] = [
+  ['VIDEO', 'Video'],
+  ['TRAINING', 'Training'],
+  ['SOFTWARE', 'Software / firmware'],
+  ['CAD', 'CAD / tekeningen'],
+  ['WEBSITE', 'Website'],
+  ['OTHER', 'Andere'],
+]
+
+/** Links shown with the documents: videos, training, software downloads, CAD portals (https only). */
+function LinksEditor({ links, setLinks }: { links: PageLink[]; setLinks: React.Dispatch<React.SetStateAction<PageLink[]>> }) {
+  const upd = (i: number, v: Partial<PageLink>) => setLinks(p => p.map((x, j) => (j === i ? { ...x, ...v } : x)))
+  return (
+    <div className="mt-4">
+      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Links bij de documentatie (video, training, software, CAD)</p>
+      <p className="text-[11px] text-slate-500">Bestanden zelf upload je in het tabblad Documents; hier komen links naar externe plaatsen. Alleen https.</p>
+      <div className="mt-2 space-y-2">
+        {links.map((l, i) => (
+          <div key={i} className="grid gap-2 rounded-xl2 border border-slate-200/70 p-2 sm:grid-cols-[9rem_1fr_1fr_4rem_auto] dark:border-slate-800/70">
+            <select className={inputCls} value={l.kind ?? 'VIDEO'} onChange={e => upd(i, { kind: e.target.value })}>
+              {WEB_KINDS.map(([k, n]) => (
+                <option key={k} value={k}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <input className={inputCls} value={l.title} placeholder="Titel, bv. Installatievideo" onChange={e => upd(i, { title: e.target.value })} />
+            <input className={inputCls} value={l.url} placeholder="https://…" inputMode="url" onChange={e => upd(i, { url: e.target.value })} />
+            <input className={inputCls} value={l.language ?? ''} placeholder="nl" maxLength={20} onChange={e => upd(i, { language: e.target.value || null })} />
+            <button type="button" className={dangerBtn} onClick={() => setLinks(p => p.filter((_, j) => j !== i))}>
+              Weg
+            </button>
+          </div>
+        ))}
+        <button type="button" className={secondaryBtn} onClick={() => setLinks(p => [...p, { title: '', url: '', kind: 'VIDEO' }])}>
+          + Link
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const ALLERGENS: [string, string][] = [
+  ['GLUTEN', 'Gluten'],
+  ['CRUSTACEANS', 'Schaaldieren'],
+  ['EGGS', 'Eieren'],
+  ['FISH', 'Vis'],
+  ['PEANUTS', "Pinda's"],
+  ['SOYBEANS', 'Soja'],
+  ['MILK', 'Melk'],
+  ['NUTS', 'Noten'],
+  ['CELERY', 'Selderij'],
+  ['MUSTARD', 'Mosterd'],
+  ['SESAME', 'Sesamzaad'],
+  ['SULPHITES', 'Sulfieten'],
+  ['LUPIN', 'Lupine'],
+  ['MOLLUSCS', 'Weekdieren'],
+]
+
+const NUTRIENTS: [keyof Nutrition, string, string][] = [
+  ['energyKj', 'Energie', 'kJ'],
+  ['energyKcal', 'Energie', 'kcal'],
+  ['fat', 'Vetten', 'g'],
+  ['saturatedFat', 'waarvan verzadigd', 'g'],
+  ['carbohydrates', 'Koolhydraten', 'g'],
+  ['sugars', 'waarvan suikers', 'g'],
+  ['fibre', 'Vezels', 'g'],
+  ['protein', 'Eiwitten', 'g'],
+  ['salt', 'Zout', 'g'],
+]
+
+/** Food products: ingredients, the 14 EU allergens, nutrition per 100 g/ml, storage. Own "Allergenen" tab on the page. */
+function FoodEditor({ food, setFood }: { food: FoodInfo | null; setFood: React.Dispatch<React.SetStateAction<FoodInfo | null>> }) {
+  const on = food !== null
+  const f: FoodInfo = food ?? { allergens: [], mayContain: [] }
+  const upd = (v: Partial<FoodInfo>) => setFood({ ...f, ...v })
+  const n: Nutrition = f.nutrition ?? {}
+  const updN = (v: Partial<Nutrition>) => upd({ nutrition: { ...n, ...v } })
+  const toggle = (list: 'allergens' | 'mayContain', code: string) => {
+    const cur = f[list]
+    const other = list === 'allergens' ? 'mayContain' : 'allergens'
+    upd({ [list]: cur.includes(code) ? cur.filter(c => c !== code) : [...cur, code], [other]: f[other].filter(c => c !== code) } as Partial<FoodInfo>)
+  }
+  return (
+    <div className="mt-4">
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" checked={on} onChange={e => setFood(e.target.checked ? f : null)} />
+        Voedingsproduct (ingrediënten, allergenen, voedingswaarden)
+      </label>
+      {on && (
+        <div className="mt-2 space-y-3 rounded-xl2 border border-slate-200/70 p-3 dark:border-slate-800/70">
+          <Field label="Ingrediënten">
+            <textarea className={inputCls} rows={3} value={f.ingredients ?? ''} onChange={e => upd({ ingredients: e.target.value || null })} placeholder="Suiker, cacaoboter, volle MELKpoeder, …" />
+          </Field>
+          {(['allergens', 'mayContain'] as const).map(list => (
+            <div key={list}>
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{list === 'allergens' ? 'Bevat' : 'Kan sporen bevatten van'}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {ALLERGENS.map(([code, name]) => {
+                  const sel = f[list].includes(code)
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => toggle(list, code)}
+                      className={`rounded-xl2 border px-2.5 py-1 text-xs font-semibold ${sel ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200/70 bg-white/70 text-slate-700 dark:border-slate-800/70 dark:bg-slate-900/30 dark:text-slate-200'}`}
+                    >
+                      {name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Voedingswaarden per</p>
+              <select className={`${inputCls} w-28`} value={n.basis ?? '100g'} onChange={e => updN({ basis: e.target.value })}>
+                <option value="100g">100 g</option>
+                <option value="100ml">100 ml</option>
+              </select>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {NUTRIENTS.map(([k, label, unit]) => (
+                <Field key={k} label={`${label} (${unit})`}>
+                  <input className={inputCls} inputMode="decimal" value={(n[k] as number | null | undefined) ?? ''} onChange={e => updN({ [k]: num(e.target.value) } as Partial<Nutrition>)} />
+                </Field>
+              ))}
+            </div>
+          </div>
+          <Field label="Bewaren en gebruik">
+            <input className={inputCls} value={f.storage ?? ''} onChange={e => upd({ storage: e.target.value || null })} placeholder="Koel en droog bewaren" />
+          </Field>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -299,7 +461,7 @@ const linkLabel = (t: string) => LINK_TYPES.find(x => x.type === t)?.label
 
 function LinksCard({ productId, relationships }: { productId: string; relationships: RelationshipView[] | null }) {
   const router = useRouter()
-  const [form, setForm] = React.useState({ type: 'HAS_SPARE_PART', target: '', quantity: '1', life: '', lifeUnit: 'years', group: '', note: '', isPublic: true })
+  const [form, setForm] = React.useState({ type: 'HAS_SPARE_PART', target: '', quantity: '1', unit: '', life: '', lifeUnit: 'years', group: '', note: '', isPublic: true })
   const [msg, setMsg] = React.useState<{ ok: boolean; text: string } | null>(null)
   const [pending, start] = React.useTransition()
   const shown = (relationships ?? []).filter(r => linkLabel(r.type))
@@ -313,6 +475,7 @@ function LinksCard({ productId, relationships }: { productId: string; relationsh
         quantity: ['HAS_SPARE_PART', 'HAS_ACCESSORY', 'REQUIRES'].includes(form.type) ? num(form.quantity) : null,
         serviceLifeMonths: life == null ? null : Math.round(form.lifeUnit === 'years' ? life * 12 : life),
         partGroup: form.group.trim() || null,
+        unit: form.unit.trim() || null,
         note: form.note.trim() || null,
         visibility: form.isPublic ? 'PUBLIC' : 'PRIVATE',
       })
@@ -347,7 +510,7 @@ function LinksCard({ productId, relationships }: { productId: string; relationsh
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge tone="brand">{linkLabel(r.type)}</Badge>
                   {r.partGroup && <Badge>{r.partGroup}</Badge>}
-                  {r.quantity != null && <Badge>{r.quantity}×</Badge>}
+                  {r.quantity != null && <Badge>{r.unit ? `${r.quantity} ${r.unit}` : `${r.quantity}×`}</Badge>}
                   {r.serviceLifeMonths != null && (
                     <Badge>Levensduur {r.serviceLifeMonths % 12 === 0 ? `${r.serviceLifeMonths / 12} jaar` : `${r.serviceLifeMonths} mnd`}</Badge>
                   )}
@@ -377,8 +540,11 @@ function LinksCard({ productId, relationships }: { productId: string; relationsh
           <input className={inputCls} value={form.target} onChange={e => setForm(f => ({ ...f, target: e.target.value }))} placeholder="OSPI-XXXXXX-XXXXXX-00000000-0000-XXX" />
         </Field>
         {spare !== undefined || form.type === 'HAS_ACCESSORY' || form.type === 'REQUIRES' ? (
-          <Field label="Aantal">
-            <input className={inputCls} inputMode="decimal" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
+          <Field label="Aantal en eenheid">
+            <div className="flex gap-2">
+              <input className={inputCls} inputMode="decimal" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
+              <input className={`${inputCls} w-16`} value={form.unit} maxLength={20} placeholder="st" onChange={e => setForm(f => ({ ...f, unit: e.target.value }))} />
+            </div>
           </Field>
         ) : null}
         {spare && (

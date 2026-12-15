@@ -27,6 +27,7 @@ export type LinkInput = {
   quantity?: number | null
   serviceLifeMonths?: number | null
   partGroup?: string | null
+  unit?: string | null
   note?: string | null
   visibility: 'PUBLIC' | 'PRIVATE'
 }

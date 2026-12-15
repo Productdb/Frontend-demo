@@ -289,6 +289,10 @@ export const DOCUMENT_KINDS = [
   'WARRANTY',
   'TEST_REPORT',
   'IMAGE',
+  'SOFTWARE',
+  'CAD',
+  'VIDEO',
+  'TRAINING',
   'OTHER',
 ] as const
 
@@ -577,7 +581,132 @@ export type PageDetails = {
   showCarbonFootprint: boolean
   endOfLife?: string | null
   maintenancePlan: MaintenanceTask[]
+  /** Short statements, e.g. "Vrij van PFAS" (ADR-R362). */
+  sustainabilityFeatures?: string[]
+  links?: PageLink[]
+  /** Show the composition of the current published revision on the page. */
+  showComposition?: boolean
+  food?: FoodInfo | null
+  careInstructions?: string[]
   updatedAt?: string | null
+}
+
+export type PageLink = { title: string; url: string; kind?: string | null; language?: string | null }
+
+export type Nutrition = {
+  basis?: '100g' | '100ml' | string | null
+  energyKj?: number | null
+  energyKcal?: number | null
+  fat?: number | null
+  saturatedFat?: number | null
+  carbohydrates?: number | null
+  sugars?: number | null
+  fibre?: number | null
+  protein?: number | null
+  salt?: number | null
+}
+
+export type FoodInfo = {
+  ingredients?: string | null
+  allergens: string[]
+  mayContain: string[]
+  nutrition?: Nutrition | null
+  storage?: string | null
+}
+
+// ---- Composition per revision (ADR-R029) and the calculation engine (ADR-R031) ----
+
+export type RevisionView = {
+  id: string
+  number: number
+  label?: string | null
+  status: 'DRAFT' | 'PUBLISHED' | string
+  current: boolean
+  publishedAt?: string | null
+  createdAt: string
+}
+
+export type CompositionLine = {
+  id?: string
+  position?: number
+  kind: 'PRODUCT' | 'MATERIAL' | 'REMAINDER' | string
+  componentCode?: string | null
+  componentRevision?: number | null
+  materialName?: string | null
+  materialReference?: string | null
+  supplierName?: string | null
+  manufacturerName?: string | null
+  remainderType?: string | null
+  quantity?: number | null
+  unit?: string | null
+  percentage?: number | null
+  basis?: string | null
+  basisNote?: string | null
+  note?: string | null
+}
+
+export type CompositionView = {
+  revisionId: string
+  revisionNumber: number
+  status: string
+  lines: CompositionLine[]
+  totals: { basis: string; percentage: number }[]
+  issues: { severity: 'ERROR' | 'WARNING' | string; code: string; message: string; position?: number | null }[]
+  publishable: boolean
+}
+
+export type EmissionFactor = {
+  id: string
+  sourceId: string
+  sourceName: string
+  sourceVersion: string
+  scope: 'PLATFORM' | 'COMPANY' | string
+  indicator: string
+  activity: string
+  name: string
+  reference?: string | null
+  unit: string
+  value: number
+  geography?: string | null
+  referenceYear?: number | null
+  dataQuality?: number | null
+}
+
+export type EmissionFactorSource = {
+  id: string
+  scope: 'PLATFORM' | 'COMPANY' | string
+  name: string
+  publisher?: string | null
+  version: string
+  license?: string | null
+  factorCount: number
+}
+
+export type CalculationInputs = {
+  methodology?: string | null
+  materials: { material: string; factorId: string }[]
+  processes: { name: string; quantity: number; unit: string; factorId: string }[]
+  transport: { name: string; mode?: string | null; distanceKm: number; massKg: number; factorId: string }[]
+  shipmentTransport?: { mode?: string | null; factorId: string }[]
+}
+
+export type InputsView = { productId: string; version: number; inputs: CalculationInputs; updatedAt?: string | null }
+
+export type CalculationView = {
+  id: string
+  revisionNumber: number
+  kind: 'DECLARED' | 'ACTUAL' | string
+  status: 'CALCULATED' | 'PUBLISHED' | 'SUPERSEDED' | 'WITHDRAWN' | string
+  indicator: string
+  functionalUnit: string
+  result: number
+  unit: string
+  completeness: number
+  methodology: string
+  lines: { source: string; name: string; quantity?: number | null; unit?: string | null; contribution?: number | null; status: string; reason?: string | null }[]
+  missing: { source: string; name: string; reason?: string | null }[]
+  calculatedAt: string
+  publishedAt?: string | null
 }
 
 export type RelationshipView = {
@@ -589,6 +718,7 @@ export type RelationshipView = {
   note?: string | null
   serviceLifeMonths?: number | null
   partGroup?: string | null
+  unit?: string | null
   statedBy: string
   mine: boolean
   createdAt: string

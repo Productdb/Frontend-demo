@@ -5,11 +5,17 @@ import { PassportPanel } from '@/components/products/PassportPanel'
 import { AuditPanel, CertificatesPanel, DistributionPanel, DocumentsPanel, MediaPanel, SeriesPanel } from '@/components/products/LivePanels'
 import { ContentManager, StatusControl } from '@/components/products/ProductContent'
 import { PassportPagePanel } from '@/components/products/PassportPagePanel'
+import { FootprintPanel } from '@/components/products/FootprintPanel'
 import { ospi, ospiOrNull, softly } from '@/lib/ospi/server'
 import { editableAttributes, toProductDetail } from '@/lib/ospi/productDetail'
 import { loadEnumOptions, saveProduct } from './actions'
 import type {
   BatchView,
+  CalculationView,
+  CompositionView,
+  EmissionFactor,
+  InputsView,
+  RevisionView,
   CategoryRequirement,
   ContentItem,
   DocumentPage,
@@ -27,7 +33,7 @@ import type {
   StatusChangeView,
 } from '@/lib/ospi/types'
 
-const tabKeys = new Set<TabKey>(['overview', 'attributes', 'media', 'content', 'documents', 'compliance', 'certificates', 'dpppage', 'variants', 'distribution', 'audit'])
+const tabKeys = new Set<TabKey>(['overview', 'attributes', 'media', 'content', 'documents', 'compliance', 'certificates', 'dpppage', 'footprint', 'variants', 'distribution', 'audit'])
 
 export default async function ProductDetailPage({
   params,
@@ -67,6 +73,19 @@ export default async function ProductDetailPage({
   const [pageDetails, relationships] = await Promise.all([
     softly<PageDetails | null>(ospi(`/api/v1/products/${pid}/page-details`), null),
     softly<RelationshipView[] | null>(ospi(`/api/v1/products/${pid}/relationships`), null),
+  ])
+  // Composition per revision and the CO₂e calculation (ADR-R029, ADR-R031).
+  const [revisions, inputs, calculations, factors] = await Promise.all([
+    softly<RevisionView[] | null>(ospi(`/api/v1/products/${pid}/revisions`), null),
+    softly<InputsView | null>(ospi(`/api/v1/products/${pid}/calculation-inputs`), null),
+    softly<CalculationView[] | null>(ospi(`/api/v1/products/${pid}/calculations`), null),
+    softly<EmissionFactor[]>(ospi(`/api/v1/emission-factors`), []),
+  ])
+  const currentRev = revisions?.find(r => r.current) ?? null
+  const draftRev = revisions?.find(r => r.status === 'DRAFT') ?? null
+  const [currentComposition, draftComposition] = await Promise.all([
+    currentRev ? softly<CompositionView | null>(ospi(`/api/v1/products/${pid}/revisions/${currentRev.id}/composition`), null) : Promise.resolve(null),
+    draftRev ? softly<CompositionView | null>(ospi(`/api/v1/products/${pid}/revisions/${draftRev.id}/composition`), null) : Promise.resolve(null),
   ])
   const profile = await softly<DppProfileView | null>(
     ospiOrNull(`/api/v1/dpp/profiles/${encodeURIComponent(passport?.profile.code ?? 'GENERIC')}`, {
@@ -157,6 +176,17 @@ export default async function ProductDetailPage({
               .filter(r => attrs?.attributes?.[r.code] != null)
               .map(r => ({ code: r.code, name: r.name }))}
             serials={serials}
+          />
+        ),
+        footprint: (
+          <FootprintPanel
+            productId={pid}
+            revisions={revisions}
+            current={currentComposition}
+            draft={draftComposition}
+            inputs={inputs}
+            calculations={calculations}
+            factors={factors}
           />
         ),
         documents: <DocumentsPanel productCode={product.ospiId} documents={documents} />,

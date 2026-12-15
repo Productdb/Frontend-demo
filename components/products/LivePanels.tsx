@@ -317,7 +317,7 @@ export function AuditPanel({ versions, statuses }: { versions: ProductVersionSum
 }
 
 const IMAGE_KINDS = ['IMAGE'] as const
-const FILE_KINDS = ['DATASHEET', 'MANUAL', 'SAFETY_DATA_SHEET', 'DECLARATION_OF_CONFORMITY', 'CERTIFICATE', 'INSTALLATION_GUIDE', 'WARRANTY', 'TEST_REPORT', 'OTHER'] as const
+const FILE_KINDS = ['DATASHEET', 'MANUAL', 'SAFETY_DATA_SHEET', 'DECLARATION_OF_CONFORMITY', 'CERTIFICATE', 'INSTALLATION_GUIDE', 'WARRANTY', 'TEST_REPORT', 'SOFTWARE', 'CAD', 'VIDEO', 'TRAINING', 'OTHER'] as const
 
 /** Product images (documents of kind IMAGE), with an upload form for this product. */
 export function MediaPanel({ productCode, documents, description }: { productCode: string; documents: DocumentView[]; description: string }) {

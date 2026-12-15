@@ -63,6 +63,10 @@ const kindLabels: Record<string, string> = {
   WARRANTY: 'Garantie',
   TEST_REPORT: 'Testrapport',
   IMAGE: 'Afbeelding',
+  SOFTWARE: 'Software / firmware',
+  CAD: 'CAD / tekening',
+  VIDEO: 'Video',
+  TRAINING: 'Training',
   OTHER: 'Andere',
 }
 
