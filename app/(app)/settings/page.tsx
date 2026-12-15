@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge, Card, cellCls, dangerBtn, NoAccess, rowCls, secondaryBtn, Table } from '@/components/ui/kit'
@@ -43,6 +44,12 @@ export default async function SettingsPage() {
               ))}
             </ul>
             {can('company_codes:manage') && <CompanyCodeForm />}
+          </Card>
+
+          <Card title="Paspoortpagina" subtitle="Je logo en kleuren op de publieke pagina achter de QR-code.">
+            <Link href="/settings/branding" className={secondaryBtn}>
+              Huisstijl instellen
+            </Link>
           </Card>
 
           <Card title="Beveiliging">
