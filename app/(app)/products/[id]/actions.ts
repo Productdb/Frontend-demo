@@ -248,3 +248,29 @@ export async function saveRecommendedPrices(
 ): Promise<WriteResult> {
   return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/recommended-prices`, { method: 'PUT', body: input }), id)
 }
+
+/** Uploads a file for a content article as a PUBLIC document of the product, so sellers can open it. */
+export async function uploadContentFile(
+  id: string,
+  form: FormData
+): Promise<{ ok: true; url: string; title: string; isImage: boolean } | { ok: false; error: string }> {
+  const file = form.get('file')
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Kies een bestand.' }
+  const isImage = file.type.startsWith('image/')
+  const out = new FormData()
+  out.set('file', file, file.name)
+  out.set('kind', isImage ? 'IMAGE' : String(form.get('kind') || 'OTHER'))
+  out.set('title', String(form.get('title') || file.name.replace(/\.[^.]+$/, '')))
+  out.set('audience', 'PUBLIC')
+  out.set('product_id', id)
+  try {
+    const d = await ospi<{ title: string; publicUrl?: string | null }>('/api/v1/documents', { method: 'POST', form: out })
+    revalidatePath(`/products/${id}`)
+    if (!d.publicUrl) return { ok: false, error: 'Opgeladen, maar OSPI gaf geen publieke link terug.' }
+    return { ok: true, url: d.publicUrl, title: d.title, isImage }
+  } catch (e) {
+    unstable_rethrow(e)
+    if (e instanceof OspiError) return { ok: false, error: e.message }
+    return { ok: false, error: 'OSPI is niet bereikbaar. Probeer later opnieuw.' }
+  }
+}
