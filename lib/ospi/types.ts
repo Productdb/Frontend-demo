@@ -7,7 +7,7 @@ export type OspiErrorBody = {
   code: string
   message: string
   field?: string | null
-  details?: Record<string, unknown> | null
+  details?: unknown
   requestId?: string | null
 }
 
@@ -350,5 +350,81 @@ export type PassportView = {
     completeness: { requiredFilled: number; requiredTotal: number; filled: number; total: number; percent: number }
   } | null
   createdAt: string
+  updatedAt: string
+}
+
+export type DppTypeSpec = { dataType: string; rules?: Record<string, any> }
+export type DppField = {
+  key: string
+  label: Record<string, string>
+  description?: Record<string, string> | null
+  spec: DppTypeSpec
+  required: boolean
+  audience: 'PUBLIC' | 'RESTRICTED' | string
+}
+export type DppSection = { key: string; label: Record<string, string>; fields: DppField[] }
+export type DppProfileView = {
+  code: string
+  version: number
+  status: string
+  definition: { code: string; version: number; name: Record<string, string>; sections: DppSection[] }
+}
+
+export type BatchView = {
+  id: string
+  productId: string
+  number: string
+  reference: string
+  lotReference?: string | null
+  producedFrom?: string | null
+  producedTo?: string | null
+  quantity?: number | null
+  unit?: string | null
+  notes?: string | null
+  createdAt: string
+}
+
+export type SerialView = {
+  id: string
+  productId: string
+  number: string
+  reference: string
+  serialReference?: string | null
+  batchNumber?: string | null
+  producedAt?: string | null
+  createdAt: string
+}
+
+export type ProductVersionSummary = {
+  version: number
+  change: string
+  changedBy?: string | null
+  apiKeyId?: string | null
+  createdAt: string
+}
+
+export type StatusChangeView = {
+  fromStatus?: ProductStatus | null
+  toStatus: ProductStatus
+  changedBy?: string | null
+  reason?: string | null
+  changedAt: string
+}
+
+export type OfferView = {
+  id: string
+  productId: string
+  productCode: string
+  currency: string
+  unit: string
+  listPriceMinor?: number | null
+  minOrderQty: number
+  leadTimeDays?: number | null
+  validFrom?: string | null
+  validUntil?: string | null
+  visibleTo: string
+  priceVisibleTo: string
+  status: string
+  customerTerms: number
   updatedAt: string
 }

@@ -1,5 +1,6 @@
 import type { ProductDetail } from '@/lib/mock/productDetail'
 import { categoryName, formatDate, kindLabel, statusLabel } from './format'
+import { inputOf, type EditableAttribute } from './attributeForm'
 import type { CategoryRequirement, DocumentView, ProductAttributes, ProductView } from './types'
 
 export function show(v: unknown): string {
@@ -68,6 +69,38 @@ export function attributeRowsFor(
     if (!seen.has(code)) rows.push({ group: 'Verplicht', key: code, value: '—', required: true })
   }
   return rows
+}
+
+/** Template rows for the attribute form, and the product's values outside its category. */
+export function editableAttributes(
+  p: Pick<ProductView, 'categoryCode'>,
+  attrs: ProductAttributes | null,
+  template: CategoryRequirement[],
+  enumNames: Record<string, { code: string; name: string }[]> = {}
+): { rows: EditableAttribute[]; extra: { key: string; value: string; inherited: boolean }[] } {
+  const values = attrs?.attributes ?? {}
+  const inheritedOf = (v: unknown) => (v as { inherited?: boolean } | null)?.inherited === true
+  const rows: EditableAttribute[] = template.map(r => {
+    const v = values[r.attribute]
+    const names = r.names
+    return {
+      code: r.attribute,
+      name: (names && (names.nl || names.en || Object.values(names)[0])) || r.attribute,
+      requirement: r.requirement,
+      fromCategory: r.fromCategory,
+      dataType: r.dataType,
+      // A measurement keeps the unit it was entered in.
+      unit: ((v as { unit?: string } | null)?.unit as string | undefined) ?? r.unit,
+      options: enumNames[r.attribute],
+      input: inputOf(v),
+      inherited: v != null && inheritedOf(v),
+    }
+  })
+  const known = new Set(template.map(r => r.attribute))
+  const extra = Object.entries(values)
+    .filter(([code]) => !known.has(code))
+    .map(([code, v]) => ({ key: code, value: show(v), inherited: inheritedOf(v) }))
+  return { rows, extra }
 }
 
 /**

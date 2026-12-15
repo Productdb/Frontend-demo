@@ -35,5 +35,6 @@ export async function createProduct(_prev: CreateState, form: FormData): Promise
     if (e instanceof OspiError) return { error: e.message, field: e.field }
     throw e
   }
-  redirect(`/products/${created.id}`)
+  // Straight on to what the product still needs: its category's attributes, then the DPP.
+  redirect(`/products/${created.id}?tab=attributes&new=1`)
 }

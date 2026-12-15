@@ -1,28 +1,42 @@
 'use client'
 
+import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { clsx } from 'clsx'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 
 import { BrandMark } from '@/components/brand/BrandMark'
 import { navItems } from '@/components/shell/nav'
 
 export function Sidebar({
-  collapsed,
+  collapsed: wantCollapsed,
   onToggle,
+  mobileOpen = false,
+  onClose,
 }: {
   collapsed: boolean
   onToggle: () => void
+  /** Phones: the sidebar is a drawer, open or closed. */
+  mobileOpen?: boolean
+  onClose?: () => void
 }) {
   const pathname = usePathname()
+  const isDesktop = useIsDesktop()
+  // The narrow icon rail only exists on wider screens; the phone drawer always shows labels.
+  const collapsed = wantCollapsed && isDesktop
 
   return (
+    <>
+    {mobileOpen && (
+      <div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm md:hidden" onClick={onClose} aria-hidden="true" />
+    )}
     <aside
       className={clsx(
-        'sticky top-0 h-screen border-r border-slate-200/70 bg-white/70 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/40',
-        'transition-all duration-200',
-        collapsed ? 'w-[76px]' : 'w-[280px]'
+        'fixed inset-y-0 left-0 z-50 h-screen w-[280px] border-r border-slate-200/70 bg-white backdrop-blur transition-transform duration-200 dark:border-slate-800/70 dark:bg-slate-950',
+        mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
+        'md:sticky md:top-0 md:z-auto md:translate-x-0 md:bg-white/70 md:shadow-none md:transition-all md:dark:bg-slate-950/40',
+        collapsed ? 'md:w-[76px]' : 'md:w-[280px]'
       )}
     >
       <div className={clsx('flex h-full flex-col', collapsed ? 'px-3' : 'px-4')}>
@@ -37,9 +51,16 @@ export function Sidebar({
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
+          <button
+            onClick={onClose}
+            className="inline-flex items-center justify-center rounded-xl2 border border-slate-200/70 bg-white px-2 py-2 text-slate-600 shadow-sm dark:border-slate-800/70 dark:bg-slate-900/30 dark:text-slate-200 md:hidden"
+            aria-label="Menu sluiten"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <nav className="flex-1 space-y-1">
+        <nav className="flex-1 space-y-1 overflow-y-auto">
           {navItems.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname?.startsWith(href + '/')
             return (
@@ -84,5 +105,19 @@ export function Sidebar({
         </div>
       </div>
     </aside>
+    </>
   )
+}
+
+/** True from Tailwind's md breakpoint (768px) up. */
+function useIsDesktop() {
+  const [desktop, setDesktop] = React.useState(true)
+  React.useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const update = () => setDesktop(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return desktop
 }
