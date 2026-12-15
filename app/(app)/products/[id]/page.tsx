@@ -17,6 +17,7 @@ import type {
   PartnerConnectionView,
   PassportView,
   ProductAttributes,
+  RecommendedPrices,
   ProductVersionSummary,
   ProductView,
   SerialView,
@@ -39,7 +40,7 @@ export default async function ProductDetailPage({
   if (!product) return notFound()
   const pid = product.id
 
-  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses, axes, revision, content] = await Promise.all([
+  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses, axes, revision, content, recommended] = await Promise.all([
     softly<ProductAttributes | null>(ospi(`/api/v1/products/${pid}/attributes`), null),
     softly<ProductView[]>(ospi(`/api/v1/products/${pid}/variants`), []),
     softly<DocumentPage | null>(ospi(`/api/v1/documents`, { query: { productId: pid, pageSize: 100 } }), null),
@@ -57,6 +58,7 @@ export default async function ProductDetailPage({
     softly<{ id: string } | null>(ospiOrNull(`/api/v1/products/${pid}/revisions/current`), null),
     // Blogs, reviews and news about this product for the sellers it supplies (null: API without content yet).
     softly<ContentItem[] | null>(ospi(`/api/v1/content`, { query: { productCode: product.ospiId } }), null),
+    softly<RecommendedPrices | null>(ospi(`/api/v1/products/${pid}/recommended-prices`), null),
   ])
   const profile = await softly<DppProfileView | null>(
     ospiOrNull(`/api/v1/dpp/profiles/${encodeURIComponent(passport?.profile.code ?? 'GENERIC')}`, {
@@ -161,6 +163,8 @@ export default async function ProductDetailPage({
           <DistributionPanel
             productId={pid}
             productCode={product.ospiId}
+            product={product}
+            recommended={recommended}
             offers={offers}
             partners={partners ? partners.filter(p => p.status === 'ACTIVE').length : null}
           />

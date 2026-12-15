@@ -136,10 +136,20 @@ export async function createOffer(
     leadTimeDays?: number | null
     visibleTo?: string
     priceVisibleTo?: string
+    nonCustomerPriceMinor?: number | null
     note?: string | null
   }
 ): Promise<WriteResult> {
   return write(() => ospi(`/api/v1/offers`, { method: 'POST', body: input }), id)
+}
+
+/** PATCH /offers/{id}: base price and the price for non-customers (null clears it). */
+export async function updateOfferPrices(
+  id: string,
+  offerId: string,
+  input: { version: number; listPriceMinor: number | null; nonCustomerPriceMinor: number | null }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/offers/${encodeURIComponent(offerId)}`, { method: 'PATCH', body: input }), id)
 }
 
 export async function withdrawOffer(id: string, offerId: string): Promise<WriteResult> {
@@ -215,6 +225,28 @@ export async function contentAction(id: string, contentId: string, action: 'publ
         : ospi(`/api/v1/content/${encodeURIComponent(contentId)}/${action}`, { method: 'POST' }),
     id
   )
+}
+
+// ---- Brand, sales markets and recommended retail prices (ADR-R350) ----
+
+/** PATCH /products/{id}: brand ('' clears it) and the countries it is sold in ([] = not limited). */
+export async function saveBrandAndMarkets(id: string, input: { brand: string; salesMarkets: string[]; version: number }): Promise<WriteResult> {
+  return write(
+    () =>
+      ospi(`/api/v1/products/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: { brand: input.brand.trim(), salesMarkets: input.salesMarkets, version: input.version },
+      }),
+    id
+  )
+}
+
+/** PUT /products/{id}/recommended-prices: replaces every recommended consumer price (incl. VAT). */
+export async function saveRecommendedPrices(
+  id: string,
+  input: { visibleTo: string; prices: { currency: string; country: string | null; priceMinor: number; vatRatePercent: number | null }[] }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/recommended-prices`, { method: 'PUT', body: input }), id)
 }
 
 /** Uploads a file for a content article as a PUBLIC document of the product, so sellers can open it. */

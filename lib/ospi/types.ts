@@ -70,6 +70,10 @@ export type ProductView = {
   ospiId: string
   name: string
   description?: string | null
+  /** The brand it is sold under (variants without one use their product's). */
+  brand?: string | null
+  /** ISO countries it is sold in; empty = not limited. */
+  salesMarkets?: string[]
   categoryCode: string
   categoryNames?: Record<string, string> | null
   companyCode: string
@@ -428,9 +432,84 @@ export type OfferView = {
   validUntil?: string | null
   visibleTo: string
   priceVisibleTo: string
+  /** Standard price for companies that are not your customer (urgent orders). */
+  nonCustomerPriceMinor?: number | null
+  /** Whether the product's OSPI category allows non-customer orders (set by OSPI admins). */
+  nonCustomerOrdersAllowed?: boolean
+  vatRatePercent?: number | null
   status: string
   customerTerms: number
+  version?: number
   updatedAt: string
+}
+
+/** One recommended consumer price (incl. VAT); no country = every market without its own. */
+export type RecommendedPrice = { currency: string; country?: string | null; priceMinor: number; vatRatePercent?: number | null }
+export type RecommendedPrices = { productCode: string; visibleTo: 'NETWORK' | 'PUBLIC' | string; prices: RecommendedPrice[] }
+
+export type PriceRuleMethod = 'DISCOUNT' | 'FIXED' | 'RRP_MARGIN' | 'MARKUP'
+
+/** A seller's price rule for its customers (GET /price-rules). */
+export type PriceRuleView = {
+  id: string
+  customerId?: string | null
+  customerName?: string | null
+  customerBusinessId?: string | null
+  customerRole?: string | null
+  categoryCode?: string | null
+  categoryNames?: Record<string, string> | null
+  brand?: string | null
+  productId?: string | null
+  productCode?: string | null
+  productName?: string | null
+  currency?: string | null
+  method: PriceRuleMethod
+  percent?: number | null
+  priceMinor?: number | null
+  validFrom?: string | null
+  validUntil?: string | null
+  note?: string | null
+  updatedAt: string
+}
+
+export type PriceRuleOptions = {
+  customers: { companyId: string; name: string; businessId: string; roles: string[] }[]
+  categories: { value: string; label: string }[]
+  brands: string[]
+}
+
+/** GET /prices, /price-rules/preview: one seller's price for a product. */
+export type PriceLine = {
+  offerId: string
+  seller: { companyId: string; name: string; businessId: string }
+  own: boolean
+  partner: boolean
+  currency: string
+  unit: string
+  quantity: number
+  priceBasis: string
+  unitPriceMinor?: number | null
+  listUnitPriceMinor?: number | null
+  priceRule?: { id: string; method: PriceRuleMethod; percent?: number | null } | null
+  netMinor?: number | null
+  vatRatePercent?: number | null
+  minOrderQty: number
+  orderable: boolean
+  violations: string[]
+  recommendedRetailMinor?: number | null
+  recommendedRetailVatPercent?: number | null
+  retailMarginPercent?: number | null
+}
+
+/** GET /supplier-prices: what a supplier offers you, with your price. */
+export type SupplierPrice = {
+  productId: string
+  productCode: string
+  productName: string
+  brand?: string | null
+  categoryCode: string
+  categoryNames?: Record<string, string> | null
+  price: PriceLine
 }
 
 /** Producer content for sellers (GET /content): blog posts, reviews, news, how-tos, videos. */
