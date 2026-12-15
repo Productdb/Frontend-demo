@@ -4,6 +4,7 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import {
   changeProductStatus,
+  searchOwnProducts,
   contentAction,
   createContent,
   updateContent,
@@ -39,6 +40,8 @@ export function StatusControl({ productId, status }: { productId: string; status
   const [reason, setReason] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [replaced, setReplaced] = React.useState(false)
+  const [replacement, setReplacement] = React.useState<{ ospiId: string; name: string } | null>(null)
   const steps = nextSteps[status] ?? []
 
   return (
@@ -82,6 +85,22 @@ export function StatusControl({ productId, status }: { productId: string; status
                   </label>
                 ))}
               </div>
+              {to === 'END_OF_LIFE' && (
+                <div className="mt-2 rounded-lg border border-slate-200/70 p-2 dark:border-slate-700">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={replaced}
+                      onChange={e => {
+                        setReplaced(e.target.checked)
+                        if (!e.target.checked) setReplacement(null)
+                      }}
+                    />
+                    <span className="font-semibold">Vervangen door een ander product</span>
+                  </label>
+                  {replaced && <ReplacementPicker productId={productId} value={replacement} onChange={setReplacement} />}
+                </div>
+              )}
               <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reden (optioneel)" className={inputClass + ' mt-2'} />
               <p className="mt-2 text-xs text-slate-500">Terug naar Concept kan niet meer na deze stap.</p>
               {error && (
@@ -95,16 +114,23 @@ export function StatusControl({ productId, status }: { productId: string; status
                 </button>
                 <button
                   className={button}
-                  disabled={!to || busy}
+                  disabled={!to || busy || (to === 'END_OF_LIFE' && replaced && !replacement)}
                   onClick={async () => {
                     if (!to) return
                     setBusy(true)
-                    const r = await changeProductStatus(productId, to, reason.trim() || null)
+                    const r = await changeProductStatus(
+                      productId,
+                      to,
+                      reason.trim() || null,
+                      to === 'END_OF_LIFE' && replaced ? replacement?.ospiId : null
+                    )
                     setBusy(false)
                     if (!r.ok) return setError(r.error)
                     setOpen(false)
                     setTo(null)
                     setReason('')
+                    setReplaced(false)
+                    setReplacement(null)
                     router.refresh()
                   }}
                 >
@@ -115,6 +141,84 @@ export function StatusControl({ productId, status }: { productId: string; status
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Search your products by name or OSPI code, or type another company's OSPI code. */
+function ReplacementPicker({
+  productId,
+  value,
+  onChange,
+}: {
+  productId: string
+  value: { ospiId: string; name: string } | null
+  onChange: (v: { ospiId: string; name: string } | null) => void
+}) {
+  const [q, setQ] = React.useState('')
+  const [hits, setHits] = React.useState<{ id: string; ospiId: string; name: string; status: string }[]>([])
+  const [loading, setLoading] = React.useState(false)
+  React.useEffect(() => {
+    if (value) return
+    let stop = false
+    setLoading(true)
+    const t = setTimeout(async () => {
+      const r = await searchOwnProducts(q, productId)
+      if (!stop) {
+        setHits(r)
+        setLoading(false)
+      }
+    }, 250)
+    return () => {
+      stop = true
+      clearTimeout(t)
+    }
+  }, [q, productId, value])
+
+  if (value) {
+    return (
+      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/50">
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">{value.name}</span>
+          <span className="block truncate text-xs text-slate-500">{value.ospiId}</span>
+        </span>
+        <button type="button" className="shrink-0 text-xs font-semibold text-brand-700 hover:underline" onClick={() => onChange(null)}>
+          Wijzigen
+        </button>
+      </div>
+    )
+  }
+  const typedCode = /^OSPI-/i.test(q.trim()) ? q.trim().toUpperCase() : null
+  return (
+    <div className="mt-2">
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Zoek op naam of OSPI-code" className={inputClass} autoFocus />
+      <ul className="mt-1 max-h-48 overflow-y-auto">
+        {hits.map(h => (
+          <li key={h.id}>
+            <button
+              type="button"
+              onClick={() => onChange({ ospiId: h.ospiId, name: h.name })}
+              className="w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+            >
+              <span className="block truncate">{h.name}</span>
+              <span className="block truncate text-xs text-slate-500">{h.ospiId}</span>
+            </button>
+          </li>
+        ))}
+        {typedCode && !hits.some(h => h.ospiId === typedCode) && (
+          <li>
+            <button
+              type="button"
+              onClick={() => onChange({ ospiId: typedCode, name: 'Product van een ander bedrijf' })}
+              className="w-full rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+            >
+              <span className="block truncate">Deze OSPI-code gebruiken</span>
+              <span className="block truncate text-xs text-slate-500">{typedCode}</span>
+            </button>
+          </li>
+        )}
+        {!loading && hits.length === 0 && !typedCode && <li className="px-2 py-1.5 text-xs text-slate-500">Geen producten gevonden.</li>}
+      </ul>
     </div>
   )
 }

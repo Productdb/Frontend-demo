@@ -147,11 +147,36 @@ export async function withdrawOffer(id: string, offerId: string): Promise<WriteR
 }
 
 /** POST /products/{id}/status: CONCEPT → ACTIVE → END_OF_LIFE (OSPI refuses going back). */
-export async function changeProductStatus(id: string, status: 'ACTIVE' | 'END_OF_LIFE', reason?: string | null): Promise<WriteResult> {
-  return write(
-    () => ospi(`/api/v1/products/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status, reason: reason || undefined } }),
-    id
-  )
+export async function changeProductStatus(
+  id: string,
+  status: 'ACTIVE' | 'END_OF_LIFE',
+  reason?: string | null,
+  /** End of life: the OSPI code of the product that takes its place (a public REPLACED_BY link). */
+  replacedBy?: string | null
+): Promise<WriteResult> {
+  return write(async () => {
+    if (replacedBy) {
+      // Link first: a wrong code then fails before the status changes, which cannot be undone.
+      await ospi(`/api/v1/products/${encodeURIComponent(id)}/relationships`, {
+        method: 'POST',
+        body: { type: 'REPLACED_BY', target: replacedBy, visibility: 'PUBLIC', note: reason || undefined },
+      })
+    }
+    await ospi(`/api/v1/products/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status, reason: reason || undefined } })
+  }, id)
+}
+
+/** Own products matching a name or code, for picking a replacement. */
+export async function searchOwnProducts(q: string, exceptId: string): Promise<{ id: string; ospiId: string; name: string; status: string }[]> {
+  try {
+    const r = await ospi<{ data: { id: string; ospiId: string; name: string; status: string }[] }>('/api/v1/products', {
+      query: { q: q.trim() || undefined, pageSize: 10, sort: '-updatedAt' },
+    })
+    return r.data.filter(p => p.id !== exceptId && p.status !== 'END_OF_LIFE').map(p => ({ id: p.id, ospiId: p.ospiId, name: p.name, status: p.status }))
+  } catch (e) {
+    unstable_rethrow(e)
+    return []
+  }
 }
 
 export type ContentInput = {
