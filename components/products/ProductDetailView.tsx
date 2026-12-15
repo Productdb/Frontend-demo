@@ -25,18 +25,18 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const tabs = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'attributes', label: 'Attributes' },
-  { key: 'media', label: 'Media' },
-  { key: 'content', label: 'Content' },
-  { key: 'documents', label: 'Documents' },
-  { key: 'compliance', label: 'Compliance & DPP' },
-  { key: 'certificates', label: 'Certificates' },
+  { key: 'overview', label: 'Overzicht' },
+  { key: 'attributes', label: 'Attributen' },
+  { key: 'footprint', label: 'Versies, samenstelling & CO₂' },
+  { key: 'compliance', label: 'Paspoort (DPP)' },
   { key: 'dpppage', label: 'Paspoortpagina' },
-  { key: 'footprint', label: 'Samenstelling & CO₂' },
-  { key: 'variants', label: 'Variants / Series' },
-  { key: 'distribution', label: 'Distribution' },
-  { key: 'audit', label: 'Audit' },
+  { key: 'media', label: 'Media' },
+  { key: 'documents', label: 'Documenten' },
+  { key: 'certificates', label: 'Certificaten' },
+  { key: 'content', label: 'Content' },
+  { key: 'variants', label: 'Varianten & exemplaren' },
+  { key: 'distribution', label: 'Distributie' },
+  { key: 'audit', label: 'Historiek' },
 ] as const
 
 type SaveFn = (

@@ -45,16 +45,84 @@ export function FootprintPanel({
   }
   return (
     <div className="space-y-4">
-      <div className="surface p-4 text-sm text-slate-600 dark:text-slate-300">
-        De samenstelling hoort bij een productrevisie: een vaste momentopname van het product. Wijzigen doe je in een nieuwe (concept)revisie; na publicatie ligt
-        ze vast en kunnen batches, serienummers en de CO₂-berekening ernaar verwijzen. Op de paspoortpagina verschijnen alleen materiaalnamen en percentages, als je
-        dat aanzet in het tabblad Paspoortpagina.
-      </div>
+      <HowItWorks />
+      <VersionsCard revisions={revisions} />
       <CompositionCard productId={productId} current={current} draft={draft} hasRevision={revisions.some(r => r.status === 'PUBLISHED')} />
       <InputsCard productId={productId} current={current} inputs={inputs} factors={factors} />
       <CalculationsCard productId={productId} calculations={calculations} canCalculate={current !== null} />
     </div>
   )
+}
+
+function HowItWorks() {
+  const steps: [string, string][] = [
+    ['Versie', 'Elke wijziging aan de samenstelling wordt een nieuwe productversie. Exemplaren en batches die je daarna aanmaakt, hangen automatisch aan die nieuwe versie; oudere exemplaren houden hun versie, met hun eigen documenten en certificaten.'],
+    ['Samenstelling', 'Per stuk product: welke materialen en onderdelen erin zitten, met hoeveelheid. Onderdelen van andere producenten kies je via hun OSPI-code.'],
+    ['Emissiefactoren', 'Per materiaal kies je hoeveel kg CO₂e één eenheid veroorzaakt (bv. 1,9 kg CO₂e per kg staal). Onderdelen met een gepubliceerde CO₂-waarde van hun producent tellen automatisch mee.'],
+    ['Berekenen en publiceren', 'OSPI rekent: hoeveelheid × factor per regel, plus processen en transport, opgeteld. Publiceer het resultaat om het te delen met afnemers en op de paspoortpagina. Een label toont wat meetelt: wieg tot poort (tot de fabriek) of wieg tot graf (hele levensloop).'],
+  ]
+  return (
+    <div className="surface p-4">
+      <p className="text-sm font-semibold">Zo werkt het</p>
+      <ol className="mt-3 grid gap-3 md:grid-cols-4">
+        {steps.map(([t, d], i) => (
+          <li key={t} className="rounded-xl2 border border-slate-200/70 p-3 dark:border-slate-800/70">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-xs text-white">{i + 1}</span>
+              {t}
+            </p>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{d}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function VersionsCard({ revisions }: { revisions: RevisionView[] }) {
+  const sorted = [...revisions].sort((a, b) => b.number - a.number)
+  return (
+    <Card title="Stap 1 · Productversies" subtitle="De huidige versie geldt voor nieuwe exemplaren. Documenten, media en certificaten kan je per versie laten gelden (tabs Media en Documenten)." >
+      {sorted.length === 0 ? (
+        <p className="text-sm text-slate-500">Nog geen versies. Start hieronder met een samenstelling: dat wordt versie 1.</p>
+      ) : (
+        <ul className="divide-y divide-slate-200/70 text-sm dark:divide-slate-800/70">
+          {sorted.map(r => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                <span className="font-semibold">Versie {r.number}</span>
+                {r.label ? <span className="text-slate-500"> · {r.label}</span> : null}
+              </span>
+              <span className="flex items-center gap-2">
+                {r.current && <Badge tone="good">Huidig</Badge>}
+                <Badge tone={r.status === 'PUBLISHED' ? undefined : 'warn'}>{r.status === 'PUBLISHED' ? 'Gepubliceerd' : 'Concept'}</Badge>
+                <span className="text-xs text-slate-500">{r.publishedAt ? new Date(r.publishedAt).toLocaleDateString('nl-BE') : ''}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+const BOUNDARY: Record<string, [string, string]> = {
+  CRADLE_TO_GRAVE: ['Wieg tot graf', 'Alle levensfasen zijn meegeteld of bewust uitgesloten.'],
+  CRADLE_TO_GATE: ['Wieg tot poort', 'Grondstoffen tot de fabriekspoort; gebruik en einde levensduur niet.'],
+  PARTIAL: ['Gedeeltelijk', 'Niet alle fasen tot de fabriekspoort zijn ingevuld: toon dit niet als volledige voetafdruk.'],
+}
+const STAGE: Record<string, string> = {
+  RAW_MATERIALS: 'Grondstoffen',
+  INBOUND_TRANSPORT: 'Transport naar fabriek',
+  MANUFACTURING: 'Productie',
+  ASSEMBLY: 'Assemblage',
+  PACKAGING: 'Verpakking',
+  STORAGE: 'Opslag',
+  OUTBOUND_TRANSPORT: 'Transport naar klant',
+  DISTRIBUTION: 'Distributie',
+  USE: 'Gebruik',
+  MAINTENANCE: 'Onderhoud',
+  END_OF_LIFE: 'Einde levensduur',
 }
 
 const BASES: [string, string][] = [
@@ -142,24 +210,24 @@ function CompositionCard({ productId, current, draft, hasRevision }: { productId
     })
 
   return (
-    <Card title="Materiaalsamenstelling" subtitle="Per eenheid product: materialen, onderdelen (andere OSPI-producten) en rest (verlies, vocht). Percentages op één basis tellen op tot 100%.">
+    <Card title="Stap 2 · Samenstelling" subtitle="Per stuk product: materialen, onderdelen (andere OSPI-producten) en rest (verlies, vocht). Percentages op één basis tellen op tot 100%. Wijzigen maakt een nieuwe versie.">
       {msg && <Notice tone={msg.ok ? 'success' : 'error'}>{msg.text}</Notice>}
       {current ? (
         <div className="mt-1">
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Gepubliceerd in revisie {current.revisionNumber}</p>
-          {current.lines.length === 0 ? <p className="text-sm text-slate-500">Geen samenstelling in deze revisie.</p> : <CompositionTable c={current} />}
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Huidige versie {current.revisionNumber}</p>
+          {current.lines.length === 0 ? <p className="text-sm text-slate-500">Geen samenstelling in deze versie.</p> : <CompositionTable c={current} />}
         </div>
       ) : (
-        <p className="text-sm text-slate-500">{hasRevision ? 'De huidige revisie heeft geen samenstelling.' : 'Nog geen gepubliceerde revisie.'}</p>
+        <p className="text-sm text-slate-500">{hasRevision ? 'De huidige versie heeft geen samenstelling.' : 'Nog geen gepubliceerde versie.'}</p>
       )}
 
       {!view ? (
-        <button type="button" className={`${primaryBtn} mt-4`} disabled={pending} onClick={() => run(() => startRevision(productId, null), 'Conceptrevisie aangemaakt.')}>
-          {current ? 'Samenstelling wijzigen (nieuwe revisie)' : 'Samenstelling invullen'}
+        <button type="button" className={`${primaryBtn} mt-4`} disabled={pending} onClick={() => run(() => startRevision(productId, null), 'Conceptversie aangemaakt.')}>
+          {current ? 'Samenstelling wijzigen (nieuwe versie)' : 'Samenstelling invullen'}
         </button>
       ) : (
         <div className="mt-4 rounded-xl2 border border-brand-600/40 p-3">
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Concept: revisie {view.revisionNumber}</p>
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Concept: wordt versie {view.revisionNumber}</p>
           <div className="mt-2 space-y-2">
             {lines.map((l, i) => (
               <div key={i} className="grid gap-2 rounded-xl2 border border-slate-200/70 p-2 sm:grid-cols-[8.5rem_1fr_5rem_4.5rem_5rem_7rem_auto] dark:border-slate-800/70">
@@ -303,7 +371,7 @@ function InputsCard({ productId, current, inputs, factors }: { productId: string
       }
     })
   return (
-    <Card title="CO₂-aannames" subtitle="Welke emissiefactor bij elk materiaal hoort, plus eigen processen en transport. Onderdelen die zelf een gepubliceerde CO₂-waarde hebben, tellen automatisch mee.">
+    <Card title="Stap 3 · Emissiefactoren" subtitle="Welke factor (kg CO₂e per eenheid) bij elk materiaal hoort, plus eigen processen en transport. Onderdelen met een gepubliceerde CO₂-waarde van hun producent tellen automatisch mee.">
       {msg && <Notice tone={msg.ok ? 'success' : 'error'}>{msg.text}</Notice>}
       <label className="mt-2 block space-y-1">
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Methode</span>
@@ -408,7 +476,7 @@ function CalculationsCard({ productId, calculations, canCalculate }: { productId
     })
   const declared = (calculations ?? []).filter(c => c.kind === 'DECLARED')
   return (
-    <Card title="CO₂-voetafdruk" subtitle="Berekening op de gepubliceerde revisie. Publiceer het resultaat om het te delen met afnemers en (als je dat aanzet) op de paspoortpagina te tonen.">
+    <Card title="Stap 4 · Berekenen en publiceren" subtitle="Berekening op de huidige versie: per regel hoeveelheid × factor, opgeteld. Publiceer het resultaat om het te delen met afnemers en (als je dat aanzet) op de paspoortpagina te tonen.">
       {msg && <Notice tone={msg.ok ? 'success' : 'error'}>{msg.text}</Notice>}
       <button type="button" className={primaryBtn} disabled={pending || !canCalculate} onClick={() => run(() => calculate(productId), 'Berekend.')}>
         {pending ? 'Bezig…' : 'Nu berekenen'}
@@ -419,7 +487,7 @@ function CalculationsCard({ productId, calculations, canCalculate }: { productId
         <p className="mt-3 text-sm text-slate-500">Nog geen berekeningen.</p>
       ) : (
         <ul className="mt-3 space-y-3">
-          {declared.slice(0, 10).map(c => (
+          {declared.slice(0, 10).map((c, idx) => (
             <li key={c.id} className="rounded-xl2 border border-slate-200/70 p-3 dark:border-slate-800/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -427,12 +495,17 @@ function CalculationsCard({ productId, calculations, canCalculate }: { productId
                     {Math.round(c.result * 100) / 100} {c.unit}
                   </p>
                   <p className="text-xs text-slate-500">
-                    per {c.functionalUnit} · revisie {c.revisionNumber} · {new Date(c.calculatedAt).toLocaleString('nl-BE')}
+                    per {c.functionalUnit} · versie {c.revisionNumber} · {new Date(c.calculatedAt).toLocaleString('nl-BE')}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={c.status === 'PUBLISHED' ? 'good' : c.status === 'CALCULATED' ? 'brand' : undefined}>{statusLabel[c.status] ?? c.status}</Badge>
                   <Badge tone={c.completeness >= 0.999 ? 'good' : 'warn'}>{Math.round(c.completeness * 100)}% volledig</Badge>
+                  {c.boundary && BOUNDARY[c.boundary] && (
+                    <span title={BOUNDARY[c.boundary][1]}>
+                      <Badge tone={c.boundary === 'PARTIAL' ? 'warn' : 'good'}>{BOUNDARY[c.boundary][0]}</Badge>
+                    </span>
+                  )}
                   {c.status === 'CALCULATED' && (
                     <button type="button" className={secondaryBtn} disabled={pending} onClick={() => run(() => publishCalculation(productId, c.id), 'Gepubliceerd.')}>
                       Publiceren
@@ -445,21 +518,67 @@ function CalculationsCard({ productId, calculations, canCalculate }: { productId
                   )}
                 </div>
               </div>
+              {c.stages && c.stages.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1 text-[11px]" aria-label="Levensfasen">
+                  {c.stages.map(st => (
+                    <span
+                      key={st.stage}
+                      title={st.status === 'EXCLUDED' ? `Uitgesloten${st.reason ? `: ${st.reason}` : ''}` : st.status === 'UNKNOWN' ? 'Nog niets ingevuld' : `${Math.round(st.result * 1000) / 1000} kg CO₂e`}
+                      className={
+                        st.status === 'INCLUDED'
+                          ? 'rounded-full bg-brand-100 px-2 py-0.5 text-brand-800 dark:bg-slate-900/60 dark:text-brand-200'
+                          : st.status === 'EXCLUDED'
+                            ? 'rounded-full bg-slate-100 px-2 py-0.5 text-slate-500 line-through dark:bg-slate-900/60'
+                            : 'rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-slate-400'
+                      }
+                    >
+                      {STAGE[st.stage] ?? st.stage}
+                    </span>
+                  ))}
+                </div>
+              )}
               {c.missing.length > 0 && (
                 <p className="mt-2 text-xs text-amber-600">Ontbreekt: {c.missing.map(m => m.name).join(', ')}</p>
               )}
-              <details className="mt-2 text-xs">
-                <summary className="cursor-pointer text-slate-500">Opbouw ({c.lines.length} regels)</summary>
-                <ul className="mt-1 space-y-0.5">
-                  {c.lines.map((l, i) => (
-                    <li key={i} className="flex justify-between gap-2">
-                      <span>
-                        {l.name} {l.quantity != null ? `· ${l.quantity} ${l.unit ?? ''}` : ''}
-                      </span>
-                      <span className="font-mono">{l.contribution != null ? `${Math.round(l.contribution * 1000) / 1000}` : l.status}</span>
-                    </li>
-                  ))}
-                </ul>
+              <details className="mt-2 text-xs" open={idx === 0}>
+                <summary className="cursor-pointer text-slate-500">Hoe komt dit getal tot stand? ({c.lines.length} regels)</summary>
+                <table className="mt-2 w-full">
+                  <thead className="text-left text-slate-500">
+                    <tr>
+                      <th className="py-1 pr-2 font-normal">Regel</th>
+                      <th className="py-1 pr-2 font-normal">Hoeveelheid</th>
+                      <th className="py-1 pr-2 font-normal">× factor</th>
+                      <th className="py-1 pr-2 text-right font-normal">= kg CO₂e</th>
+                      <th className="w-24 py-1 font-normal"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {c.lines.map((l, i) => {
+                      const share = l.contribution != null && c.result > 0 ? Math.max(0, Math.min(100, (l.contribution / c.result) * 100)) : 0
+                      const factor = l.contribution != null && l.quantity ? l.contribution / l.quantity : null
+                      return (
+                        <tr key={i} className="border-t border-slate-200/70 dark:border-slate-800/70">
+                          <td className="py-1 pr-2">{l.name}</td>
+                          <td className="py-1 pr-2">{l.quantity != null ? `${l.quantity} ${l.unit ?? ''}` : '—'}</td>
+                          <td className="py-1 pr-2 font-mono">{factor != null ? Math.round(factor * 1000) / 1000 : '—'}</td>
+                          <td className={l.contribution != null ? 'py-1 pr-2 text-right font-mono' : 'py-1 pr-2 text-right text-amber-600'}>
+                            {l.contribution != null ? Math.round(l.contribution * 1000) / 1000 : 'ontbreekt: nog geen gepubliceerde CO₂-waarde of factor'}
+                          </td>
+                          <td className="py-1">
+                            <div className="h-1.5 rounded-full bg-slate-200/80 dark:bg-slate-800/80">
+                              <div className="h-1.5 rounded-full bg-brand-600" style={{ width: `${share}%` }} />
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                    <tr className="border-t border-slate-300 font-semibold dark:border-slate-700">
+                      <td className="py-1 pr-2" colSpan={3}>Totaal per {c.functionalUnit}</td>
+                      <td className="py-1 pr-2 text-right font-mono">{Math.round(c.result * 1000) / 1000}</td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                </table>
               </details>
             </li>
           ))}
