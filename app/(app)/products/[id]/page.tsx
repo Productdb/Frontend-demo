@@ -4,6 +4,7 @@ import { AttributeEditor } from '@/components/products/AttributeEditor'
 import { PassportPanel } from '@/components/products/PassportPanel'
 import { AuditPanel, CertificatesPanel, DistributionPanel, DocumentsPanel, MediaPanel, SeriesPanel } from '@/components/products/LivePanels'
 import { ContentManager, StatusControl } from '@/components/products/ProductContent'
+import { PassportPagePanel } from '@/components/products/PassportPagePanel'
 import { ospi, ospiOrNull, softly } from '@/lib/ospi/server'
 import { editableAttributes, toProductDetail } from '@/lib/ospi/productDetail'
 import { loadEnumOptions, saveProduct } from './actions'
@@ -15,7 +16,9 @@ import type {
   DppProfileView,
   OfferView,
   PartnerConnectionView,
+  PageDetails,
   PassportView,
+  RelationshipView,
   ProductAttributes,
   RecommendedPrices,
   ProductVersionSummary,
@@ -24,7 +27,7 @@ import type {
   StatusChangeView,
 } from '@/lib/ospi/types'
 
-const tabKeys = new Set<TabKey>(['overview', 'attributes', 'media', 'content', 'documents', 'compliance', 'certificates', 'variants', 'distribution', 'audit'])
+const tabKeys = new Set<TabKey>(['overview', 'attributes', 'media', 'content', 'documents', 'compliance', 'certificates', 'dpppage', 'variants', 'distribution', 'audit'])
 
 export default async function ProductDetailPage({
   params,
@@ -59,6 +62,11 @@ export default async function ProductDetailPage({
     // Blogs, reviews and news about this product for the sellers it supplies (null: API without content yet).
     softly<ContentItem[] | null>(ospi(`/api/v1/content`, { query: { productCode: product.ospiId } }), null),
     softly<RecommendedPrices | null>(ospi(`/api/v1/products/${pid}/recommended-prices`), null),
+  ])
+  // The branded passport page (ADR-R360); null when the API does not offer it yet.
+  const [pageDetails, relationships] = await Promise.all([
+    softly<PageDetails | null>(ospi(`/api/v1/products/${pid}/page-details`), null),
+    softly<RelationshipView[] | null>(ospi(`/api/v1/products/${pid}/relationships`), null),
   ])
   const profile = await softly<DppProfileView | null>(
     ospiOrNull(`/api/v1/dpp/profiles/${encodeURIComponent(passport?.profile.code ?? 'GENERIC')}`, {
@@ -135,6 +143,20 @@ export default async function ProductDetailPage({
             files={documents
               .filter(d => d.kind !== 'IMAGE' && !d.removedAt && d.audience === 'PUBLIC' && d.publicUrl)
               .map(d => ({ title: d.title, url: d.publicUrl as string }))}
+          />
+        ),
+        dpppage: (
+          <PassportPagePanel
+            productId={pid}
+            productCode={product.ospiId}
+            publicUrl={passport?.published ? passport.publicUrl : null}
+            details={pageDetails}
+            documents={documents}
+            relationships={relationships}
+            attributes={rows
+              .filter(r => attrs?.attributes?.[r.code] != null)
+              .map(r => ({ code: r.code, name: r.name }))}
+            serials={serials}
           />
         ),
         documents: <DocumentsPanel productCode={product.ospiId} documents={documents} />,

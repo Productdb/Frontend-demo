@@ -269,6 +269,8 @@ export type DocumentView = {
   productId?: string | null
   publicUrl?: string | null
   removedAt?: string | null
+  /** Position among the product's images on the passport page (null: after those set). */
+  sortOrder?: number | null
   replacedBy?: string | null
   replacesId?: string | null
   createdAt: string
@@ -532,6 +534,91 @@ export type ContentItem = {
   version: number
   publishedAt: string | null
   withdrawnAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+// ── Branded passport page (OSPI ADR-R360) ──
+
+export type BrandingView = {
+  displayName?: string | null
+  logoDocumentId?: string | null
+  logoUrl?: string | null
+  primaryColor: string
+  accentColor?: string | null
+  headerStyle: 'LIGHT' | 'DARK' | 'BRAND' | string
+  websiteUrl?: string | null
+  supportEmail?: string | null
+  supportPhone?: string | null
+  supportUrl?: string | null
+  footerText?: string | null
+  updatedAt?: string | null
+}
+
+export type MaintenanceTask = {
+  title: string
+  description?: string | null
+  intervalMonths?: number | null
+  intervalHours?: number | null
+  priority?: 'LOW' | 'NORMAL' | 'HIGH' | string | null
+}
+
+export type PageDetails = {
+  productId: string
+  subtitle?: string | null
+  series?: string | null
+  warrantyMonths?: number | null
+  expectedLifeYears?: number | null
+  highlightAttributes: string[]
+  showSpecifications: boolean
+  recyclabilityPercent?: number | null
+  recycledContentPercent?: number | null
+  repairabilityScore?: number | null
+  showCarbonFootprint: boolean
+  endOfLife?: string | null
+  maintenancePlan: MaintenanceTask[]
+  updatedAt?: string | null
+}
+
+export type RelationshipView = {
+  id: string
+  type: string
+  other: { id?: string | null; ospiId: string; name: string; status: string; companyName: string; own: boolean }
+  visibility: 'PUBLIC' | 'PRIVATE'
+  quantity?: number | null
+  note?: string | null
+  serviceLifeMonths?: number | null
+  partGroup?: string | null
+  statedBy: string
+  mine: boolean
+  createdAt: string
+}
+
+export type ItemOwnerView = {
+  id: string
+  ownerName: string
+  contactName?: string | null
+  since: string
+  until?: string | null
+  verified: boolean
+  recordedBy: string
+  mine: boolean
+  createdAt: string
+}
+
+export type ItemMaintenanceView = {
+  id: string
+  kind: string
+  status: 'PLANNED' | 'DONE' | 'CANCELLED' | string
+  title: string
+  description?: string | null
+  performedOn?: string | null
+  plannedOn?: string | null
+  nextDueOn?: string | null
+  technicianName?: string | null
+  priority: string
+  recordedBy: string
+  mine: boolean
   createdAt: string
   updatedAt: string
 }
