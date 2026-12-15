@@ -33,6 +33,7 @@ const tabs = [
   { key: 'compliance', label: 'Compliance & DPP' },
   { key: 'certificates', label: 'Certificates' },
   { key: 'dpppage', label: 'Paspoortpagina' },
+  { key: 'footprint', label: 'Samenstelling & CO₂' },
   { key: 'variants', label: 'Variants / Series' },
   { key: 'distribution', label: 'Distribution' },
   { key: 'audit', label: 'Audit' },
