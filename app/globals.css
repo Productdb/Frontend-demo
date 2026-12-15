@@ -48,3 +48,12 @@ body {
   scrollbar-width: thin;
   scrollbar-color: rgba(148,163,184,.6) transparent;
 }
+
+/* Grid and flex children may shrink below their content width, so a wide
+   table scrolls inside its own box instead of widening the whole page on phones. */
+@layer base {
+  .grid > *,
+  .flex-1 {
+    min-width: 0;
+  }
+}
