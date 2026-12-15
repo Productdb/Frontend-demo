@@ -262,7 +262,7 @@ export async function uploadContentFile(
   out.set('kind', isImage ? 'IMAGE' : String(form.get('kind') || 'OTHER'))
   out.set('title', String(form.get('title') || file.name.replace(/\.[^.]+$/, '')))
   out.set('audience', 'PUBLIC')
-  out.set('product_id', id)
+  out.set('productId', id)
   try {
     const d = await ospi<{ title: string; publicUrl?: string | null }>('/api/v1/documents', { method: 'POST', form: out })
     revalidatePath(`/products/${id}`)

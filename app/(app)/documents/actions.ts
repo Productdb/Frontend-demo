@@ -26,7 +26,7 @@ export async function uploadDocument(_prev: UploadState, form: FormData): Promis
     const v = text(form, k)
     if (v) out.set(k, v)
   }
-  if (productId) out.set('product_id', productId)
+  if (productId) out.set('productId', productId)
 
   const res = await attempt(() => ospi<DocumentView>('/api/v1/documents', { method: 'POST', form: out }))
   if (!res.ok) return res
