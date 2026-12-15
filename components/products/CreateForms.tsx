@@ -304,7 +304,7 @@ export function NewSerialsForm({
           ))}
         </select>
       </Field>
-      <Field label="Eigen serienummers" hint="Optioneel: één per regel (of gescheiden door komma's), max. 1000." wide>
+      <Field label="Eigen serienummers" hint="Je eigen nummers zoals op het product, één per regel (of gescheiden door komma's), max. 1000. OSPI geeft elk stuk daarnaast een intern volgnummer." wide>
         <textarea name="references" rows={3} className={inputClass} />
       </Field>
       <Field label="Geproduceerd op">

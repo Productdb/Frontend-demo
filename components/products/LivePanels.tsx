@@ -110,9 +110,14 @@ export function SeriesPanel({
           <Empty>Nog geen serienummers. Grote aantallen maak je best via de API.</Empty>
         ) : (
           <ResponsiveTable
-            head={['Nummer', 'Referentie', 'Batch', 'Geproduceerd']}
+            head={['Serienummer', 'Referentie', 'Batch', 'Geproduceerd']}
             rows={serials.map(s => [
-              <span key="n" className="font-semibold">{s.number}</span>,
+              <span key="n" className="flex flex-col">
+                <span className="font-semibold">{s.serialReference || s.number}</span>
+                {s.serialReference ? (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">OSPI-volgnummer {s.number}</span>
+                ) : null}
+              </span>,
               <span key="r" className="font-mono text-xs">{s.reference}</span>,
               s.batchNumber ?? '—',
               formatDate(s.producedAt),
