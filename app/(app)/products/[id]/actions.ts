@@ -145,3 +145,49 @@ export async function createOffer(
 export async function withdrawOffer(id: string, offerId: string): Promise<WriteResult> {
   return write(() => ospi(`/api/v1/offers/${encodeURIComponent(offerId)}/withdraw`, { method: 'POST' }), id)
 }
+
+/** POST /products/{id}/status: CONCEPT → ACTIVE → END_OF_LIFE (OSPI refuses going back). */
+export async function changeProductStatus(id: string, status: 'ACTIVE' | 'END_OF_LIFE', reason?: string | null): Promise<WriteResult> {
+  return write(
+    () => ospi(`/api/v1/products/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status, reason: reason || undefined } }),
+    id
+  )
+}
+
+export type ContentInput = {
+  kind: string
+  title: string
+  summary?: string | null
+  body?: string | null
+  language?: string | null
+  coverImageUrl?: string | null
+  canonicalUrl?: string | null
+  videoUrl?: string | null
+  authorName?: string | null
+  sourceName?: string | null
+  rating?: number | null
+  tags?: string[]
+  productCodes?: string[]
+}
+
+/** Producer content (blogs, reviews, news) for the sellers it supplies. */
+export async function createContent(id: string, input: ContentInput, publish: boolean): Promise<WriteResult> {
+  return write(async () => {
+    const created = await ospi<{ id: string }>(`/api/v1/content`, { method: 'POST', body: input })
+    if (publish) await ospi(`/api/v1/content/${encodeURIComponent(created.id)}/publish`, { method: 'POST' })
+  }, id)
+}
+
+export async function updateContent(id: string, contentId: string, version: number, input: ContentInput): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/content/${encodeURIComponent(contentId)}`, { method: 'PATCH', body: { version, ...input } }), id)
+}
+
+export async function contentAction(id: string, contentId: string, action: 'publish' | 'withdraw' | 'delete'): Promise<WriteResult> {
+  return write(
+    () =>
+      action === 'delete'
+        ? ospi(`/api/v1/content/${encodeURIComponent(contentId)}`, { method: 'DELETE' })
+        : ospi(`/api/v1/content/${encodeURIComponent(contentId)}/${action}`, { method: 'POST' }),
+    id
+  )
+}

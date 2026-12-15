@@ -44,6 +44,7 @@ export function AttributeEditor({
   const [error, setError] = React.useState<string | null>(null)
   const [problems, setProblems] = React.useState<Problem[]>([])
   const [saved, setSaved] = React.useState(false)
+  const [open, setOpen] = React.useState<Record<string, boolean>>({})
 
   // Allowed values of ENUM attributes are fetched once, when the form opens.
   React.useEffect(() => {
@@ -150,6 +151,69 @@ export function AttributeEditor({
     )
   }
 
+  const renderRow = (r: EditableAttribute) => {
+              const problem = problemFor(r.code)
+              return (
+                <tr
+                  key={r.code}
+                  className="grid grid-cols-[1fr_auto] gap-x-3 border-t border-slate-200/70 bg-white/70 px-4 py-3 align-top hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40 md:table-row md:p-0"
+                >
+                  <td className="text-xs font-semibold text-slate-500 md:table-cell md:px-4 md:py-3 md:text-sm md:text-inherit">
+                    {levels[r.requirement] ?? r.requirement}
+                    {r.fromCategory && r.fromCategory !== category && (
+                      <span className="block text-xs font-normal text-slate-500">via {r.fromCategory}</span>
+                    )}
+                  </td>
+                  <td className="col-span-2 row-start-2 pt-1 font-semibold md:table-cell md:px-4 md:py-3 md:font-normal">
+                    {r.name}
+                    <span className="block text-xs text-slate-400">{r.code}</span>
+                  </td>
+                  <td className="col-span-2 row-start-3 pt-2 md:table-cell md:min-w-[220px] md:px-4 md:py-3">
+                    {editing ? field(r) : display(r)}
+                    {problem && <span className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{problem.message}</span>}
+                  </td>
+                  <td className="col-start-2 row-start-1 md:table-cell md:px-4 md:py-3">
+                    {r.requirement === 'REQUIRED' ? (
+                      <span className="rounded-xl2 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                        Yes
+                      </span>
+                    ) : (
+                      <span className="hidden text-slate-500 dark:text-slate-400 md:inline">No</span>
+                    )}
+                  </td>
+                </tr>
+              )
+  }
+
+  // Rows per section (theme), in the sections' order; attributes without a section come last.
+  const groups = React.useMemo(() => {
+    const by = new Map<string, { key: string; name: string; order: number; rows: EditableAttribute[] }>()
+    for (const r of shown) {
+      const key = r.section ?? '_none'
+      let g = by.get(key)
+      if (!g) {
+        g = { key, name: r.sectionName ?? (r.section ? r.section : 'Overige kenmerken'), order: r.section ? r.sectionOrder ?? 100 : 1e9, rows: [] }
+        by.set(key, g)
+      }
+      g.rows.push(r)
+    }
+    return [...by.values()]
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+      .map(g => ({
+        ...g,
+        // Open what needs attention or holds data; long optional sections start folded.
+        defaultOpen: by.size <= 2 || g.rows.some(r => r.requirement !== 'OPTIONAL' || r.input !== ''),
+      }))
+  }, [shown])
+
+  /** "Communication: no": every yes/no question of a section at once (still to be saved). */
+  const setSection = (key: string, bools: EditableAttribute[], to: string) => {
+    setSaved(false)
+    setEditing(true)
+    setOpen(o => ({ ...o, [key]: true }))
+    setValues(prev => ({ ...prev, ...Object.fromEntries(bools.map(b => [b.code, to])) }))
+  }
+
   return (
     <div className="surface overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300 md:flex-row md:items-center md:justify-between">
@@ -211,44 +275,59 @@ export function AttributeEditor({
         <table className="w-full text-left text-sm">
           <thead className="hidden bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400 md:table-header-group">
             <tr>
-              <th className="px-4 py-3">Group</th>
+              <th className="px-4 py-3">Niveau</th>
               <th className="px-4 py-3">Attribute</th>
               <th className="px-4 py-3">Value</th>
               <th className="px-4 py-3">Required</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map(r => {
-              const problem = problemFor(r.code)
+            {groups.map(g => {
+              const isOpen = open[g.key] ?? g.defaultOpen
+              const bools = g.rows.filter(r => r.dataType === 'BOOLEAN')
+              const filled = g.rows.filter(r => valueOf(r) !== '').length
               return (
-                <tr
-                  key={r.code}
-                  className="grid grid-cols-[1fr_auto] gap-x-3 border-t border-slate-200/70 bg-white/70 px-4 py-3 align-top hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40 md:table-row md:p-0"
-                >
-                  <td className="text-xs font-semibold text-slate-500 md:table-cell md:px-4 md:py-3 md:text-sm md:text-inherit">
-                    {levels[r.requirement] ?? r.requirement}
-                    {r.fromCategory && r.fromCategory !== category && (
-                      <span className="block text-xs font-normal text-slate-500">via {r.fromCategory}</span>
-                    )}
-                  </td>
-                  <td className="col-span-2 row-start-2 pt-1 font-semibold md:table-cell md:px-4 md:py-3 md:font-normal">
-                    {r.name}
-                    <span className="block text-xs text-slate-400">{r.code}</span>
-                  </td>
-                  <td className="col-span-2 row-start-3 pt-2 md:table-cell md:min-w-[220px] md:px-4 md:py-3">
-                    {editing ? field(r) : display(r)}
-                    {problem && <span className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{problem.message}</span>}
-                  </td>
-                  <td className="col-start-2 row-start-1 md:table-cell md:px-4 md:py-3">
-                    {r.requirement === 'REQUIRED' ? (
-                      <span className="rounded-xl2 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                        Yes
-                      </span>
-                    ) : (
-                      <span className="hidden text-slate-500 dark:text-slate-400 md:inline">No</span>
-                    )}
-                  </td>
-                </tr>
+                <React.Fragment key={`g-${g.key}`}>
+                  <tr className="block border-t border-slate-200/70 bg-slate-50/90 dark:border-slate-800/70 dark:bg-slate-900/50 md:table-row">
+                    <td colSpan={4} className="block px-4 py-2 md:table-cell">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOpen(o => ({ ...o, [g.key]: !isOpen }))}
+                          className="flex items-center gap-2 text-left text-sm font-semibold text-slate-800 dark:text-slate-100"
+                          aria-expanded={isOpen}
+                        >
+                          <span className="inline-block w-3 text-slate-400">{isOpen ? '▾' : '▸'}</span>
+                          {g.name}
+                          <span className="text-xs font-normal text-slate-500">
+                            {filled}/{g.rows.length} ingevuld
+                          </span>
+                        </button>
+                        {bools.length > 1 && (
+                          <span className="flex items-center gap-2 text-xs">
+                            <span className="text-slate-500">{bools.length} ja/nee-vragen:</span>
+                            <button
+                              type="button"
+                              onClick={() => setSection(g.key, bools, 'false')}
+                              className="rounded-lg border border-slate-200/70 bg-white px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                              title={`Zet alle ja/nee-vragen in ${g.name} op Nee`}
+                            >
+                              Alles Nee
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSection(g.key, bools, '')}
+                              className="rounded-lg px-2 py-1 font-semibold text-slate-500 hover:bg-white dark:hover:bg-slate-900"
+                            >
+                              Wissen
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                  {isOpen && g.rows.map(renderRow)}
+                </React.Fragment>
               )
             })}
             {!onlyEmpty &&

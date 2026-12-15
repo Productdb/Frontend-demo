@@ -115,6 +115,10 @@ export type CategoryRequirement = {
   dimension?: string | null
   unit?: string | null
   fromCategory?: string | null
+  /** The section (theme) it belongs to, e.g. "communication"; the form groups by it. */
+  section?: string | null
+  sectionNames?: Record<string, string> | null
+  sectionOrder?: number | null
 }
 
 export type RegisterProduct = {
@@ -426,5 +430,29 @@ export type OfferView = {
   priceVisibleTo: string
   status: string
   customerTerms: number
+  updatedAt: string
+}
+
+/** Producer content for sellers (GET /content): blog posts, reviews, news, how-tos, videos. */
+export type ContentItem = {
+  id: string
+  kind: 'BLOG' | 'REVIEW' | 'NEWS' | 'HOWTO' | 'VIDEO' | 'OTHER' | string
+  title: string
+  summary: string | null
+  body: string
+  language: string
+  coverImageUrl: string | null
+  canonicalUrl: string | null
+  videoUrl: string | null
+  authorName: string | null
+  sourceName: string | null
+  rating: number | null
+  tags: string[]
+  productCodes: string[]
+  status: 'DRAFT' | 'PUBLISHED' | 'WITHDRAWN' | string
+  version: number
+  publishedAt: string | null
+  withdrawnAt: string | null
+  createdAt: string
   updatedAt: string
 }
