@@ -105,6 +105,18 @@ export type ProductAttributes = {
   completeness: Completeness
 }
 
+/** One shared attribute an OSPI category (or one of its ancestors) asks for. */
+export type CategoryRequirement = {
+  attribute: string
+  requirement: 'REQUIRED' | 'RECOMMENDED' | 'OPTIONAL' | string
+  names: Record<string, string> | null
+  dataType: string
+  enumValues?: string[] | null
+  dimension?: string | null
+  unit?: string | null
+  fromCategory?: string | null
+}
+
 export type RegisterProduct = {
   name: string
   categoryCode: string

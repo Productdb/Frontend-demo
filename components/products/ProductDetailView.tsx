@@ -272,7 +272,7 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
         <div className="surface overflow-hidden">
           <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
             {live
-              ? 'Attribuutwaarden uit OSPI. Ontbrekende verplichte attributen volgen uit de OSPI-categorie.'
+              ? `Attributen die OSPI-categorie ${data.category} vraagt, met de waarden van dit product. Een streepje betekent nog niet ingevuld.`
               : 'In MVP zijn dit statische voorbeeld-attributen (Akeneo-achtige groups). Later voeg je inline editing + rules toe.'}
           </div>
           <div className="overflow-x-auto">
@@ -305,6 +305,15 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
                     </td>
                   </tr>
                 ))}
+                {data.attributes.length === 0 && (
+                  <tr className="border-t border-slate-200/70 dark:border-slate-800/70">
+                    <td colSpan={4} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
+                      {live
+                        ? 'Deze OSPI-categorie vraagt (nog) geen attributen, en dit product heeft geen attribuutwaarden.'
+                        : 'Geen attributen.'}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
