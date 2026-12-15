@@ -1,6 +1,7 @@
 import type { ProductDetail } from '@/lib/mock/productDetail'
 import { categoryName, formatDate, kindLabel, statusLabel } from './format'
-import type { DocumentView, ProductAttributes, ProductView } from './types'
+import { inputOf, type EditableAttribute } from './attributeForm'
+import type { CategoryRequirement, DocumentView, ProductAttributes, ProductView } from './types'
 
 export function show(v: unknown): string {
   if (v === null || v === undefined) return '—'
@@ -16,6 +17,92 @@ export function show(v: unknown): string {
   return String(v)
 }
 
+const requirementLabels: Record<string, string> = {
+  REQUIRED: 'Verplicht',
+  RECOMMENDED: 'Aanbevolen',
+  OPTIONAL: 'Optioneel',
+}
+
+function attributeName(r: CategoryRequirement): string {
+  const n = r.names
+  const name = (n && (n.nl || n.en || Object.values(n)[0])) || r.attribute
+  return r.unit ? `${name} (${r.unit})` : name
+}
+
+/**
+ * The attribute table: every attribute the product's OSPI category (and its ancestors) asks for,
+ * in the category's order, with the product's value or a dash when it is still empty. Values the
+ * product has for attributes outside its category follow under "Overig".
+ */
+export function attributeRowsFor(
+  p: Pick<ProductView, 'categoryCode'>,
+  attrs: ProductAttributes | null,
+  template: CategoryRequirement[]
+): ProductDetail['attributes'] {
+  const values = attrs?.attributes ?? {}
+  const missing = new Set(attrs?.completeness?.missingRequired ?? [])
+  const seen = new Set<string>()
+  const rows: ProductDetail['attributes'] = []
+
+  for (const r of template) {
+    seen.add(r.attribute)
+    const v = values[r.attribute]
+    const filled = v !== undefined && v !== null && v !== ''
+    const inherited = filled && (v as { inherited?: boolean })?.inherited === true
+    const level = requirementLabels[r.requirement] ?? r.requirement
+    const from = r.fromCategory && r.fromCategory !== p.categoryCode ? ` · via ${r.fromCategory}` : ''
+    rows.push({
+      group: `${level}${from}`,
+      key: attributeName(r),
+      value: filled ? `${show(v)}${inherited ? ' (overgeërfd)' : ''}` : '—',
+      required: r.requirement === 'REQUIRED',
+    })
+  }
+
+  for (const [code, v] of Object.entries(values)) {
+    if (seen.has(code)) continue
+    seen.add(code)
+    const inherited = (v as { inherited?: boolean })?.inherited === true
+    rows.push({ group: inherited ? 'Overig · overgeërfd' : 'Overig', key: code, value: show(v), required: false })
+  }
+  for (const code of missing) {
+    if (!seen.has(code)) rows.push({ group: 'Verplicht', key: code, value: '—', required: true })
+  }
+  return rows
+}
+
+/** Template rows for the attribute form, and the product's values outside its category. */
+export function editableAttributes(
+  p: Pick<ProductView, 'categoryCode'>,
+  attrs: ProductAttributes | null,
+  template: CategoryRequirement[],
+  enumNames: Record<string, { code: string; name: string }[]> = {}
+): { rows: EditableAttribute[]; extra: { key: string; value: string; inherited: boolean }[] } {
+  const values = attrs?.attributes ?? {}
+  const inheritedOf = (v: unknown) => (v as { inherited?: boolean } | null)?.inherited === true
+  const rows: EditableAttribute[] = template.map(r => {
+    const v = values[r.attribute]
+    const names = r.names
+    return {
+      code: r.attribute,
+      name: (names && (names.nl || names.en || Object.values(names)[0])) || r.attribute,
+      requirement: r.requirement,
+      fromCategory: r.fromCategory,
+      dataType: r.dataType,
+      // A measurement keeps the unit it was entered in.
+      unit: ((v as { unit?: string } | null)?.unit as string | undefined) ?? r.unit,
+      options: enumNames[r.attribute],
+      input: inputOf(v),
+      inherited: v != null && inheritedOf(v),
+    }
+  })
+  const known = new Set(template.map(r => r.attribute))
+  const extra = Object.entries(values)
+    .filter(([code]) => !known.has(code))
+    .map(([code, v]) => ({ key: code, value: show(v), inherited: inheritedOf(v) }))
+  return { rows, extra }
+}
+
 /**
  * OSPI data in the shape the existing ProductDetailView expects. Sections OSPI does not feed
  * yet (media, certificates, distribution, audit) stay empty; the view marks them
@@ -25,17 +112,11 @@ export function toProductDetail(
   p: ProductView,
   attrs: ProductAttributes | null,
   variants: ProductView[],
-  documents: DocumentView[] = []
+  documents: DocumentView[] = [],
+  template: CategoryRequirement[] = []
 ): ProductDetail {
   const c = attrs?.completeness
-  const missing = new Set(c?.missingRequired ?? [])
-  const attributeRows = Object.entries(attrs?.attributes ?? {}).map(([code, v]) => ({
-    group: (v as { inherited?: boolean })?.inherited ? 'Overgeërfd' : 'Product',
-    key: code,
-    value: show(v),
-    required: false,
-  }))
-  for (const code of missing) attributeRows.push({ group: 'Ontbreekt', key: code, value: '—', required: true })
+  const attributeRows = attributeRowsFor(p, attrs, template)
 
   return {
     live: true,

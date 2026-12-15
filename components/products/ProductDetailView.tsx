@@ -41,13 +41,29 @@ type SaveFn = (
   input: { name: string; description: string; version: number }
 ) => Promise<{ ok: true } | { ok: false; error: string }>
 
-// Tabs with OSPI data today; the others follow in later phases.
-const liveTabs = new Set(['overview', 'attributes', 'variants', 'documents'])
+export type TabKey = (typeof tabs)[number]['key']
 
-export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSave?: SaveFn }) {
+// Tabs with OSPI data without a panel of their own; the others need a panel from the page.
+const liveTabs = new Set<TabKey>(['overview', 'attributes', 'variants', 'documents'])
+
+export function ProductDetailView({
+  data,
+  onSave,
+  panels = {},
+  initialTab = 'overview',
+  notice,
+}: {
+  data: ProductDetail
+  onSave?: SaveFn
+  /** OSPI-fed content per tab, rendered by the page (server or client components). */
+  panels?: Partial<Record<TabKey, React.ReactNode>>
+  initialTab?: TabKey
+  /** Shown above the tabs, e.g. the next steps right after registering. */
+  notice?: React.ReactNode
+}) {
   const router = useRouter()
   const live = data.live === true
-  const [active, setActive] = React.useState<(typeof tabs)[number]['key']>('overview')
+  const [active, setActive] = React.useState<TabKey>(initialTab)
   const [editing, setEditing] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [saveError, setSaveError] = React.useState<string | null>(null)
@@ -175,14 +191,17 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
 
       <OspiCodeBreakdown headCode={current.headCode} exampleFullCode={current.variants?.[0]?.fullCode} />
 
+      {notice}
+
       <div className="surface overflow-hidden p-2">
-        <div className="flex flex-wrap gap-2">
+        {/* One scrolling row on phones, wrapping on wider screens. */}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible md:pb-0">
           {tabs.map(t => (
             <button
               key={t.key}
               onClick={() => setActive(t.key)}
               className={clsx(
-                'rounded-xl2 px-3 py-2 text-sm font-semibold',
+                'shrink-0 whitespace-nowrap rounded-xl2 px-3 py-2 text-sm font-semibold',
                 active === t.key
                   ? 'bg-brand-600 text-white shadow-sm'
                   : 'bg-white/60 text-slate-700 hover:bg-white dark:bg-slate-900/30 dark:text-slate-100'
@@ -194,7 +213,9 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
         </div>
       </div>
 
-      {live && !liveTabs.has(active) && (
+      {live && panels[active] !== undefined && active !== 'variants' && panels[active]}
+
+      {live && !liveTabs.has(active) && panels[active] === undefined && (
         <div className="surface p-6 text-sm text-slate-600 dark:text-slate-300">
           Dit onderdeel wordt in een volgende fase aan OSPI gekoppeld.
         </div>
@@ -268,11 +289,11 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
         </div>
       )}
 
-      {active === 'attributes' && (
+      {active === 'attributes' && !(live && panels.attributes !== undefined) && (
         <div className="surface overflow-hidden">
           <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
             {live
-              ? 'Attribuutwaarden uit OSPI. Ontbrekende verplichte attributen volgen uit de OSPI-categorie.'
+              ? `Attributen die OSPI-categorie ${data.category} vraagt, met de waarden van dit product. Een streepje betekent nog niet ingevuld.`
               : 'In MVP zijn dit statische voorbeeld-attributen (Akeneo-achtige groups). Later voeg je inline editing + rules toe.'}
           </div>
           <div className="overflow-x-auto">
@@ -305,6 +326,15 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
                     </td>
                   </tr>
                 ))}
+                {data.attributes.length === 0 && (
+                  <tr className="border-t border-slate-200/70 dark:border-slate-800/70">
+                    <td colSpan={4} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
+                      {live
+                        ? 'Deze OSPI-categorie vraagt (nog) geen attributen, en dit product heeft geen attribuutwaarden.'
+                        : 'Geen attributen.'}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -454,8 +484,11 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
       {active === 'variants' && (
         <div className="surface overflow-hidden">
           <div className="border-b border-slate-200/70 px-4 py-3 text-sm text-slate-600 dark:border-slate-800/70 dark:text-slate-300">
-            Variants/series/batches live under this head product. In MVP these are mock records. Creation is API-only to avoid importing millions of instances.
+            {live
+              ? `Varianten van dit product (${current.variants.length}). Varianten, batches en serienummers maak je via de API, niet in de UI.`
+              : 'Variants/series/batches live under this head product. In MVP these are mock records. Creation is API-only to avoid importing millions of instances.'}
           </div>
+          {!(live && current.variants.length === 0) && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
@@ -474,7 +507,13 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
                     className="border-t border-slate-200/70 bg-white/70 hover:bg-slate-50/80 dark:border-slate-800/70 dark:bg-slate-950/10 dark:hover:bg-slate-900/40"
                   >
                     <td className="px-4 py-3 font-semibold">
-                      <span className="inline-flex max-w-[520px] truncate">{v.fullCode}</span>
+                      {live ? (
+                        <Link href={`/products/${v.id}`} className="inline-flex max-w-[520px] truncate hover:underline">
+                          {v.fullCode}
+                        </Link>
+                      ) : (
+                        <span className="inline-flex max-w-[520px] truncate">{v.fullCode}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">{v.variantOrSeries}</td>
                     <td className="px-4 py-3">v{v.version}</td>
@@ -485,11 +524,14 @@ export function ProductDetailView({ data, onSave }: { data: ProductDetail; onSav
               </tbody>
             </table>
           </div>
+          )}
           <div className="border-t border-slate-200/70 px-4 py-3 text-xs text-slate-500 dark:border-slate-800/70 dark:text-slate-400">
-            API hint: POST /products/{current.id}/variants (MVP placeholder)
+            API: POST /api/v1/products/{current.id}/variants
           </div>
         </div>
       )}
+
+      {live && active === 'variants' && panels.variants}
 
       {!live && active === 'distribution' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

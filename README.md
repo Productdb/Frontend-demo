@@ -38,6 +38,13 @@ Wired to OSPI:
   (OSPI events feed of the last 30 days, own sessions), settings (company profile, company codes,
   users and roles, require two-step sign-in).
 
+- product page (every tab): attributes from the product's OSPI category (`/taxonomy/templates/{code}`),
+  editable in place; Compliance & DPP (create the passport, fill the profile's fields, publish);
+  certificates (documents + the passport's certificates), variants with batches and serials,
+  distribution (offers, active partners) and audit (product versions, status history). After
+  registering, a product opens on its attributes with the next steps listed.
+- phones: the sidebar is a drawer behind the menu button; product tabs scroll in one row.
+
 All screens of the company app now use OSPI. Sign-ins, user changes and API-key actions do not
 produce OSPI events yet, so the audit page cannot show them.
 Sections that need a permission the person lacks say so instead of failing (403).
