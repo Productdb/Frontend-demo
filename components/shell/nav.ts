@@ -9,6 +9,7 @@ import {
   Code2,
   Shield,
   Settings,
+  Tags,
 } from 'lucide-react'
 
 export const navItems = [
@@ -18,6 +19,7 @@ export const navItems = [
   { href: '/quality', label: 'Quality center', icon: Sparkles },
   { href: '/compliance', label: 'Compliance & DPP', icon: BadgeCheck },
   { href: '/partners', label: 'Partners', icon: Network },
+  { href: '/pricing', label: 'Prijzen', icon: Tags },
   { href: '/documents', label: 'Documenten', icon: FileText },
   { href: '/developers', label: 'Developers', icon: Code2 },
   { href: '/audit', label: 'Audit & security', icon: Shield },

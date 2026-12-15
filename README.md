@@ -46,6 +46,11 @@ Wired to OSPI:
 - creating from the product page: variants (with the product's variant axes), batches (after
   publishing the current definition as a revision), serial numbers (count or own numbers, up to
   1000) and offers (with withdraw). Bulk volumes still belong in the API.
+- prices (ADR-R350 in OSPI): on the product's Distribution tab the brand, the sales markets (countries per
+  continent, opened per continent) and the recommended retail price per country; offers carry a base price
+  and a price for non-customers. `/pricing` (Prijzen): your suppliers' prices for you with RRP and margin,
+  your own offers (base and non-customer price), price rules per customer / customer type / everyone for a
+  product group, brand, product or combination, and a check of what one customer pays.
 - phones: the sidebar is a drawer behind the menu button; product tabs scroll in one row.
 
 All screens of the company app now use OSPI. Sign-ins, user changes and API-key actions do not

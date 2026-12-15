@@ -2,8 +2,9 @@ import Link from 'next/link'
 import type * as React from 'react'
 import { formatDate, kindLabel, statusLabel } from '@/lib/ospi/format'
 import { UploadForm } from '@/app/(app)/documents/UploadForm'
-import { NewBatchForm, NewOfferForm, NewSerialsForm, NewVariantForm, WithdrawOfferButton, type Axis } from './CreateForms'
-import type { BatchView, DocumentView, OfferView, PassportView, ProductVersionSummary, SerialView, StatusChangeView } from '@/lib/ospi/types'
+import { NewBatchForm, NewOfferForm, NewSerialsForm, NewVariantForm, OfferPriceEditor, WithdrawOfferButton, type Axis } from './CreateForms'
+import { BrandMarketsForm, RecommendedPriceEditor } from './PricingPanel'
+import type { BatchView, DocumentView, OfferView, PassportView, ProductVersionSummary, ProductView, RecommendedPrices, SerialView, StatusChangeView } from '@/lib/ospi/types'
 
 /**
  * Read-only product tabs fed by OSPI (server components): certificates, batches and serials,
@@ -177,17 +178,37 @@ function money(minor: number | null | undefined, currency: string) {
 export function DistributionPanel({
   productId,
   productCode,
+  product,
+  recommended,
   offers,
   partners,
 }: {
   productId: string
   productCode: string
+  product: ProductView
+  /** null: the producer's recommended prices could not be read (no permission or older API). */
+  recommended: RecommendedPrices | null
   offers: OfferView[] | null
   partners: number | null
 }) {
   return (
     <div className="space-y-4">
-      <Card title="Aanbod aan afnemers" action={<Link href="/partners" className={linkClass}>Partners beheren</Link>}>
+      <BrandMarketsForm productId={productId} version={product.version} brand={product.brand ?? ''} markets={product.salesMarkets ?? []} />
+      <RecommendedPriceEditor
+        key={JSON.stringify(recommended?.prices ?? []) + (product.salesMarkets ?? []).join()}
+        productId={productId}
+        markets={product.salesMarkets ?? []}
+        current={recommended}
+      />
+      <Card
+        title="Aanbod aan afnemers"
+        action={
+          <span className="flex gap-3">
+            <Link href="/pricing" className={linkClass}>Prijsregels per partner</Link>
+            <Link href="/partners" className={linkClass}>Partners beheren</Link>
+          </span>
+        }
+      >
         {offers === null ? (
           <Empty>Je hebt geen toegang tot het aanbod van dit bedrijf.</Empty>
         ) : (
@@ -199,9 +220,32 @@ export function DistributionPanel({
           <Empty>Dit product wordt nog niet aangeboden.</Empty>
           ) : (
           <ResponsiveTable
-            head={['Prijs', 'Minimum', 'Levertijd', 'Zichtbaar voor', 'Prijs zichtbaar voor', 'Klantvoorwaarden', 'Status']}
+            head={['Basisprijs', 'Niet-klanten', 'Minimum', 'Levertijd', 'Zichtbaar voor', 'Prijs zichtbaar voor', 'Klantvoorwaarden', 'Status']}
             rows={offers.map(o => [
-              `${money(o.listPriceMinor, o.currency)} / ${o.unit}`,
+              <span key="p" className="block">
+                {money(o.listPriceMinor, o.currency)} / {o.unit}
+                {o.status === 'ACTIVE' && o.version != null && (
+                  <span className="mt-1 block">
+                    <OfferPriceEditor
+                      productId={productId}
+                      offerId={o.id}
+                      version={o.version}
+                      listPriceMinor={o.listPriceMinor ?? null}
+                      nonCustomerPriceMinor={o.nonCustomerPriceMinor ?? null}
+                    />
+                  </span>
+                )}
+              </span>,
+              o.nonCustomerPriceMinor == null ? (
+                '—'
+              ) : (
+                <span key="nc" className="block">
+                  {money(o.nonCustomerPriceMinor, o.currency)}
+                  {!o.nonCustomerOrdersAllowed && (
+                    <span className="block text-[11px] text-amber-700 dark:text-amber-300">Niet toegelaten in deze categorie</span>
+                  )}
+                </span>
+              ),
               `${o.minOrderQty} ${o.unit}`,
               o.leadTimeDays != null ? `${o.leadTimeDays} dagen` : '—',
               audience[o.visibleTo] ?? o.visibleTo,
