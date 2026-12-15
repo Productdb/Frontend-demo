@@ -61,7 +61,11 @@ export function StatusControl({ productId, status }: { productId: string; status
         <span className="text-slate-400">▾</span>
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-xl2 border border-slate-200/70 bg-white p-3 text-sm shadow-lg dark:border-slate-800/70 dark:bg-slate-900">
+        // Phones: a sheet over the full width at the bottom; wider screens: a dropdown under the button.
+        <div className="fixed inset-0 z-40 bg-slate-900/30 md:hidden" onClick={() => setOpen(false)} aria-hidden />
+      )}
+      {open && (
+        <div className="fixed inset-x-3 bottom-3 z-50 max-h-[80vh] overflow-y-auto rounded-xl2 border border-slate-200/70 bg-white p-4 text-sm shadow-lg dark:border-slate-800/70 dark:bg-slate-900 md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:z-20 md:mt-2 md:w-80 md:p-3">
           {steps.length === 0 ? (
             <p className="text-slate-600 dark:text-slate-300">Dit product is aan het einde van zijn levensduur. OSPI laat geen weg terug toe.</p>
           ) : (
