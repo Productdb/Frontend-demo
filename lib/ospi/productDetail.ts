@@ -94,6 +94,9 @@ export function editableAttributes(
       options: enumNames[r.attribute],
       input: inputOf(v),
       inherited: v != null && inheritedOf(v),
+      section: r.section ?? null,
+      sectionName: (r.sectionNames && (r.sectionNames.nl || r.sectionNames.en || Object.values(r.sectionNames)[0])) || null,
+      sectionOrder: r.sectionOrder ?? null,
     }
   })
   const known = new Set(template.map(r => r.attribute))

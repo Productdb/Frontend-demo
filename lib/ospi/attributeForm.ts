@@ -16,6 +16,10 @@ export type EditableAttribute = {
   input: string
   /** The value comes from the head product (variants only). */
   inherited: boolean
+  /** Section (theme) code and display name; null when the attribute has none. */
+  section?: string | null
+  sectionName?: string | null
+  sectionOrder?: number | null
 }
 
 export function inputOf(v: unknown): string {

@@ -27,6 +27,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const tabs = [
   { key: 'overview', label: 'Overview' },
   { key: 'attributes', label: 'Attributes' },
+  { key: 'media', label: 'Media' },
   { key: 'content', label: 'Content' },
   { key: 'documents', label: 'Documents' },
   { key: 'compliance', label: 'Compliance & DPP' },
@@ -52,6 +53,7 @@ export function ProductDetailView({
   panels = {},
   initialTab = 'overview',
   notice,
+  statusControl,
 }: {
   data: ProductDetail
   onSave?: SaveFn
@@ -60,6 +62,8 @@ export function ProductDetailView({
   initialTab?: TabKey
   /** Shown above the tabs, e.g. the next steps right after registering. */
   notice?: React.ReactNode
+  /** Replaces the status pill with a control, e.g. the lifecycle status for OSPI products. */
+  statusControl?: React.ReactNode
 }) {
   const router = useRouter()
   const live = data.live === true
@@ -137,7 +141,7 @@ export function ProductDetailView({
 
           <div className="mt-3 flex flex-wrap gap-2">
             <Pill>{current.category}</Pill>
-            <Pill>{current.status}</Pill>
+            {!statusControl && <Pill>{current.status}</Pill>}
             <Pill>{completenessPct}% completeness</Pill>
             <Pill>OSPI</Pill>
           </div>
@@ -150,6 +154,7 @@ export function ProductDetailView({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {statusControl}
           <Link
             href="/products"
             className="rounded-xl2 border border-slate-200/70 bg-white/70 px-3 py-2 text-sm font-semibold shadow-sm hover:bg-white dark:border-slate-800/70 dark:bg-slate-900/30"
@@ -213,7 +218,7 @@ export function ProductDetailView({
         </div>
       </div>
 
-      {live && panels[active] !== undefined && active !== 'variants' && panels[active]}
+      {live && panels[active] !== undefined && active !== 'variants' && <React.Fragment key={active}>{panels[active]}</React.Fragment>}
 
       {live && !liveTabs.has(active) && panels[active] === undefined && (
         <div className="surface p-6 text-sm text-slate-600 dark:text-slate-300">
@@ -341,7 +346,7 @@ export function ProductDetailView({
         </div>
       )}
 
-      {!live && active === 'content' && (
+      {!live && active === 'media' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Section title="Media">
             <ul className="space-y-2">
@@ -366,7 +371,7 @@ export function ProductDetailView({
         </div>
       )}
 
-      {active === 'documents' && (
+      {active === 'documents' && !(live && panels.documents !== undefined) && (
         <div className="surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

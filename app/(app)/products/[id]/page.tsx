@@ -2,13 +2,15 @@ import { notFound } from 'next/navigation'
 import { ProductDetailView, type TabKey } from '@/components/products/ProductDetailView'
 import { AttributeEditor } from '@/components/products/AttributeEditor'
 import { PassportPanel } from '@/components/products/PassportPanel'
-import { AuditPanel, CertificatesPanel, DistributionPanel, SeriesPanel } from '@/components/products/LivePanels'
+import { AuditPanel, CertificatesPanel, DistributionPanel, DocumentsPanel, MediaPanel, SeriesPanel } from '@/components/products/LivePanels'
+import { ContentManager, StatusControl } from '@/components/products/ProductContent'
 import { ospi, ospiOrNull, softly } from '@/lib/ospi/server'
 import { editableAttributes, toProductDetail } from '@/lib/ospi/productDetail'
 import { loadEnumOptions, saveProduct } from './actions'
 import type {
   BatchView,
   CategoryRequirement,
+  ContentItem,
   DocumentPage,
   DppProfileView,
   OfferView,
@@ -21,7 +23,7 @@ import type {
   StatusChangeView,
 } from '@/lib/ospi/types'
 
-const tabKeys = new Set<TabKey>(['overview', 'attributes', 'content', 'documents', 'compliance', 'certificates', 'variants', 'distribution', 'audit'])
+const tabKeys = new Set<TabKey>(['overview', 'attributes', 'media', 'content', 'documents', 'compliance', 'certificates', 'variants', 'distribution', 'audit'])
 
 export default async function ProductDetailPage({
   params,
@@ -37,7 +39,7 @@ export default async function ProductDetailPage({
   if (!product) return notFound()
   const pid = product.id
 
-  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses, axes, revision] = await Promise.all([
+  const [attrs, variants, docs, template, passport, batches, serials, offers, partners, versions, statuses, axes, revision, content] = await Promise.all([
     softly<ProductAttributes | null>(ospi(`/api/v1/products/${pid}/attributes`), null),
     softly<ProductView[]>(ospi(`/api/v1/products/${pid}/variants`), []),
     softly<DocumentPage | null>(ospi(`/api/v1/documents`, { query: { productId: pid, pageSize: 100 } }), null),
@@ -53,6 +55,8 @@ export default async function ProductDetailPage({
     softly<{ attribute: string; names: Record<string, string> | null; dataType: string }[]>(ospi(`/api/v1/products/${pid}/variant-axes`), []),
     // Batches and serials need a published revision (404 NO_PUBLISHED_REVISION when there is none).
     softly<{ id: string } | null>(ospiOrNull(`/api/v1/products/${pid}/revisions/current`), null),
+    // Blogs, reviews and news about this product for the sellers it supplies (null: API without content yet).
+    softly<ContentItem[] | null>(ospi(`/api/v1/content`, { query: { productCode: product.ospiId } }), null),
   ])
   const profile = await softly<DppProfileView | null>(
     ospiOrNull(`/api/v1/dpp/profiles/${encodeURIComponent(passport?.profile.code ?? 'GENERIC')}`, {
@@ -101,6 +105,7 @@ export default async function ProductDetailPage({
       onSave={saveProduct}
       initialTab={initialTab}
       notice={notice}
+      statusControl={<StatusControl productId={pid} status={product.status} />}
       panels={{
         attributes: (
           <AttributeEditor
@@ -114,7 +119,21 @@ export default async function ProductDetailPage({
           />
         ),
         compliance: <PassportPanel productId={pid} passport={passport} profile={profile} />,
-        certificates: <CertificatesPanel documents={documents} passport={passport} />,
+        media: <MediaPanel productCode={product.ospiId} documents={documents} description={product.description ?? ''} />,
+        content: (
+          <ContentManager
+            productId={pid}
+            productCode={product.ospiId}
+            items={content ?? []}
+            unavailable={content === null}
+            sellers={partners ? partners.filter(c => c.status === 'ACTIVE' && c.ourSide === 'SUPPLIER').length : null}
+            images={documents
+              .filter(d => d.kind === 'IMAGE' && !d.removedAt && d.audience === 'PUBLIC' && d.publicUrl)
+              .map(d => ({ name: d.title, url: d.publicUrl as string }))}
+          />
+        ),
+        documents: <DocumentsPanel productCode={product.ospiId} documents={documents} />,
+        certificates: <CertificatesPanel productCode={product.ospiId} documents={documents} passport={passport} />,
         variants: (
           <SeriesPanel
             productId={pid}

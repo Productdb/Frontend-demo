@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { createPassport, publishPassport, savePassportDraft, type Problem } from '@/app/(app)/products/[id]/actions'
+import { ListEditor } from './ListEditor'
 import type { DppField, DppProfileView, PassportView } from '@/lib/ospi/types'
 
 const inputClass =
@@ -56,7 +57,13 @@ function valueOf(f: DppField, text: string, before: unknown): unknown {
     case 'ARRAY':
     case 'OBJECT':
       try {
-        return JSON.parse(t)
+        const v = JSON.parse(t)
+        // Rows added but left empty are not data.
+        if (Array.isArray(v)) {
+          const rows = v.filter(r => !(r && typeof r === 'object' && Object.keys(r).length === 0))
+          return rows.length ? rows : null
+        }
+        return v
       } catch {
         return t
       }
@@ -68,8 +75,7 @@ function valueOf(f: DppField, text: string, before: unknown): unknown {
 function hint(f: DppField): string | null {
   const t = f.spec.dataType
   if (t === 'ARRAY') {
-    const fields = f.spec.rules?.items?.rules?.fields as { key: string; required?: boolean }[] | undefined
-    if (fields) return `Lijst in JSON, bv. [{ ${fields.map(x => `"${x.key}": …`).join(', ')} }]`
+    if (f.spec.rules?.items?.rules?.fields) return 'Voeg rijen toe, of plak een lijst in JSON.'
     return 'Lijst in JSON'
   }
   if (t === 'MEASUREMENT') return 'Getal met eenheid, bv. 1.2 kg'
@@ -248,8 +254,10 @@ export function PassportPanel({
               const issue = issueFor(k)
               const t = f.spec.dataType
               const options = (f.spec.rules?.options ?? []) as { code: string; labels?: Record<string, string> }[]
+              // A list holds several inputs and buttons, so it cannot sit inside one <label>.
+              const Wrap = t === 'ARRAY' ? 'div' : 'label'
               return (
-                <label key={k} className={t === 'ARRAY' || t === 'TEXT' ? 'md:col-span-2' : undefined}>
+                <Wrap key={k} className={t === 'ARRAY' || t === 'TEXT' ? 'md:col-span-2' : undefined}>
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {label(f.label, f.key)}
                     {f.required && <span className="ml-1 text-amber-700">*</span>}
@@ -271,6 +279,8 @@ export function PassportPanel({
                           </option>
                         ))}
                       </select>
+                    ) : t === 'ARRAY' && f.spec.rules?.items?.rules?.fields ? (
+                      <ListEditor fields={f.spec.rules.items.rules.fields} text={text} onChange={set} />
                     ) : t === 'ARRAY' || t === 'OBJECT' || t === 'TEXT' ? (
                       <textarea
                         value={text}
@@ -290,7 +300,7 @@ export function PassportPanel({
                   </div>
                   {hint(f) && <span className="mt-0.5 block text-xs text-slate-400">{hint(f)}</span>}
                   {issue && <span className="mt-0.5 block text-xs text-rose-700 dark:text-rose-300">{issue.message}</span>}
-                </label>
+                </Wrap>
               )
             })}
           </div>

@@ -31,6 +31,7 @@ export async function uploadDocument(_prev: UploadState, form: FormData): Promis
   const res = await attempt(() => ospi<DocumentView>('/api/v1/documents', { method: 'POST', form: out }))
   if (!res.ok) return res
   revalidatePath('/documents')
+  if (productId) revalidatePath(`/products/${productId}`)
   return { ok: true, data: { title: res.data.title } }
 }
 
