@@ -30,7 +30,7 @@ export async function saveProduct(id: string, input: { name: string; description
 }
 
 export type Problem = { path: string; message: string }
-export type WriteResult = { ok: true } | { ok: false; error: string; problems: Problem[] }
+export type WriteResult = { ok: true } | { ok: false; error: string; problems: Problem[]; code?: string }
 
 function problemsOf(e: OspiError): Problem[] {
   if (!Array.isArray(e.details)) return []
@@ -47,7 +47,7 @@ async function write(fn: () => Promise<unknown>, id: string): Promise<WriteResul
         return { ok: false, error: 'Iemand anders heeft dit product intussen gewijzigd. Herlaad de pagina en probeer opnieuw.', problems: [] }
       }
       if (e.status === 403) return { ok: false, error: 'Je hebt hiervoor geen toestemming in dit bedrijf.', problems: [] }
-      return { ok: false, error: e.message, problems: problemsOf(e) }
+      return { ok: false, error: e.message, problems: problemsOf(e), code: e.code }
     }
     return { ok: false, error: 'OSPI is niet bereikbaar. Probeer later opnieuw.', problems: [] }
   }
@@ -85,4 +85,63 @@ export async function savePassportDraft(id: string, data: Record<string, Record<
 
 export async function publishPassport(id: string): Promise<WriteResult> {
   return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/passport/publish`, { method: 'POST' }), id)
+}
+
+// ---- Creating variants, batches, serials and offers from the product page ----
+
+/** POST /products/{id}/variants: a child product with its own OSPI code (DDDD segment). */
+export async function createVariant(
+  id: string,
+  input: { name: string; description?: string | null; variantCode?: string | null; attributes: Record<string, unknown> }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/variants`, { method: 'POST', body: input }), id)
+}
+
+/**
+ * Batches and serials are bound to a published product revision (an immutable snapshot of the
+ * definition). This publishes the open draft revision, or takes a new snapshot and publishes it.
+ */
+export async function publishCurrentDefinition(id: string, label?: string | null): Promise<WriteResult> {
+  const base = `/api/v1/products/${encodeURIComponent(id)}/revisions`
+  return write(async () => {
+    const revs = await ospi<{ id: string; status: string }[]>(base)
+    const draft = revs.find(r => r.status === 'DRAFT') ?? (await ospi<{ id: string }>(base, { method: 'POST', body: { label: label || null } }))
+    await ospi(`${base}/${draft.id}/publish`, { method: 'POST' })
+  }, id)
+}
+
+export async function createBatch(
+  id: string,
+  input: { number?: string | null; lotReference?: string | null; producedFrom?: string | null; producedTo?: string | null; quantity?: number | null; unit?: string | null; notes?: string | null }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/batches`, { method: 'POST', body: input }), id)
+}
+
+export async function createSerials(
+  id: string,
+  input: { count?: number; references?: string[]; batchId?: string | null; producedAt?: string | null }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/products/${encodeURIComponent(id)}/serials`, { method: 'POST', body: input }), id)
+}
+
+export async function createOffer(
+  id: string,
+  input: {
+    productCode: string
+    currency: string
+    unit?: string | null
+    listPriceMinor?: number | null
+    vatRatePercent?: number | null
+    minOrderQty?: number | null
+    leadTimeDays?: number | null
+    visibleTo?: string
+    priceVisibleTo?: string
+    note?: string | null
+  }
+): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/offers`, { method: 'POST', body: input }), id)
+}
+
+export async function withdrawOffer(id: string, offerId: string): Promise<WriteResult> {
+  return write(() => ospi(`/api/v1/offers/${encodeURIComponent(offerId)}/withdraw`, { method: 'POST' }), id)
 }

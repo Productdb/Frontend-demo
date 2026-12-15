@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import type * as React from 'react'
 import { formatDate, kindLabel, statusLabel } from '@/lib/ospi/format'
+import { NewBatchForm, NewOfferForm, NewSerialsForm, NewVariantForm, WithdrawOfferButton, type Axis } from './CreateForms'
 import type { BatchView, DocumentView, OfferView, PassportView, ProductVersionSummary, SerialView, StatusChangeView } from '@/lib/ospi/types'
 
 /**
  * Read-only product tabs fed by OSPI (server components): certificates, batches and serials,
- * distribution (offers) and the product's own history. Writing happens in the API or on the
- * pages these link to.
+ * distribution (offers) and the product's own history. Variants, batches, serials and offers
+ * can be created here too (forms in CreateForms); bulk work belongs in the API.
  */
 
 function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -93,12 +94,36 @@ export function CertificatesPanel({ documents, passport }: { documents: Document
   )
 }
 
-export function SeriesPanel({ batches, serials }: { batches: BatchView[]; serials: SerialView[] }) {
+export function SeriesPanel({
+  productId,
+  productName,
+  isVariant,
+  axes,
+  hasRevision,
+  batches,
+  serials,
+}: {
+  productId: string
+  productName: string
+  isVariant: boolean
+  axes: Axis[]
+  hasRevision: boolean
+  batches: BatchView[]
+  serials: SerialView[]
+}) {
   return (
     <div className="space-y-4">
+      {!isVariant && (
+        <div className="surface p-4">
+          <NewVariantForm productId={productId} productName={productName} axes={axes} />
+        </div>
+      )}
       <Card title={`Batches (${batches.length})`}>
+        <div className="border-b border-slate-200/70 p-4 dark:border-slate-800/70">
+          <NewBatchForm productId={productId} hasRevision={hasRevision} />
+        </div>
         {batches.length === 0 ? (
-          <Empty>Nog geen productiebatches. Batches maak je via de API (POST /products/&#123;id&#125;/batches) vanuit je ERP of MES.</Empty>
+          <Empty>Nog geen productiebatches. Grote aantallen maak je best via de API vanuit je ERP of MES.</Empty>
         ) : (
           <ResponsiveTable
             head={['Nummer', 'Referentie', 'Geproduceerd', 'Hoeveelheid']}
@@ -112,8 +137,11 @@ export function SeriesPanel({ batches, serials }: { batches: BatchView[]; serial
         )}
       </Card>
       <Card title={`Serienummers (${serials.length})`}>
+        <div className="border-b border-slate-200/70 p-4 dark:border-slate-800/70">
+          <NewSerialsForm productId={productId} hasRevision={hasRevision} batches={batches.map(b => ({ id: b.id, number: b.number }))} />
+        </div>
         {serials.length === 0 ? (
-          <Empty>Nog geen serienummers. Die komen via de API (POST /products/&#123;id&#125;/serials).</Empty>
+          <Empty>Nog geen serienummers. Grote aantallen maak je best via de API.</Empty>
         ) : (
           <ResponsiveTable
             head={['Nummer', 'Referentie', 'Batch', 'Geproduceerd']}
@@ -142,20 +170,32 @@ function money(minor: number | null | undefined, currency: string) {
   return new Intl.NumberFormat('nl-BE', { style: 'currency', currency }).format(minor / 100)
 }
 
-export function DistributionPanel({ offers, partners }: { offers: OfferView[] | null; partners: number | null }) {
+export function DistributionPanel({
+  productId,
+  productCode,
+  offers,
+  partners,
+}: {
+  productId: string
+  productCode: string
+  offers: OfferView[] | null
+  partners: number | null
+}) {
   return (
     <div className="space-y-4">
       <Card title="Aanbod aan afnemers" action={<Link href="/partners" className={linkClass}>Partners beheren</Link>}>
         {offers === null ? (
           <Empty>Je hebt geen toegang tot het aanbod van dit bedrijf.</Empty>
-        ) : offers.length === 0 ? (
-          <Empty>
-            Dit product wordt nog niet aangeboden. Een aanbod (prijs, minimum, levertijd, zichtbaarheid) maak je via de API (POST
-            /offers).
-          </Empty>
         ) : (
+          <>
+          <div className="border-b border-slate-200/70 p-4 dark:border-slate-800/70">
+            <NewOfferForm productId={productId} productCode={productCode} />
+          </div>
+          {offers.length === 0 ? (
+          <Empty>Dit product wordt nog niet aangeboden.</Empty>
+          ) : (
           <ResponsiveTable
-            head={['Prijs', 'Minimum', 'Levertijd', 'Zichtbaar voor', 'Prijs zichtbaar voor', 'Eigen klantvoorwaarden']}
+            head={['Prijs', 'Minimum', 'Levertijd', 'Zichtbaar voor', 'Prijs zichtbaar voor', 'Klantvoorwaarden', 'Status']}
             rows={offers.map(o => [
               `${money(o.listPriceMinor, o.currency)} / ${o.unit}`,
               `${o.minOrderQty} ${o.unit}`,
@@ -163,8 +203,17 @@ export function DistributionPanel({ offers, partners }: { offers: OfferView[] | 
               audience[o.visibleTo] ?? o.visibleTo,
               audience[o.priceVisibleTo] ?? o.priceVisibleTo,
               String(o.customerTerms),
+              o.status === 'ACTIVE' ? (
+                <span key="s" className="flex items-center gap-3">
+                  Actief <WithdrawOfferButton productId={productId} offerId={o.id} />
+                </span>
+              ) : (
+                'Ingetrokken'
+              ),
             ])}
           />
+          )}
+          </>
         )}
       </Card>
       {partners !== null && (

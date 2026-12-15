@@ -43,6 +43,9 @@ Wired to OSPI:
   certificates (documents + the passport's certificates), variants with batches and serials,
   distribution (offers, active partners) and audit (product versions, status history). After
   registering, a product opens on its attributes with the next steps listed.
+- creating from the product page: variants (with the product's variant axes), batches (after
+  publishing the current definition as a revision), serial numbers (count or own numbers, up to
+  1000) and offers (with withdraw). Bulk volumes still belong in the API.
 - phones: the sidebar is a drawer behind the menu button; product tabs scroll in one row.
 
 All screens of the company app now use OSPI. Sign-ins, user changes and API-key actions do not
