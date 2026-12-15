@@ -209,27 +209,12 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
         </Field>
         <p className="text-xs text-slate-500 md:col-span-2">
           Levensduur, repareerbaarheid, recycleerbaarheid, gerecycleerd materiaal, energieklasse en einde levensduur vul je één keer in op de tab Paspoort (DPP).
-<<<<<<< HEAD
           Samenstelling en CO₂ komen uit de tab Versies, samenstelling &amp; CO₂. Wat in het gepubliceerde paspoort staat, toont de pagina automatisch.
-=======
-          De pagina toont ze automatisch.
->>>>>>> bea7da65d30079726cac3bf4d589b07b8062efb7
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={d.showSpecifications} onChange={e => set('showSpecifications', e.target.checked)} />
           Alle attributen tonen als specificaties
         </label>
-<<<<<<< HEAD
-=======
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={d.showCarbonFootprint} onChange={e => set('showCarbonFootprint', e.target.checked)} />
-          Gepubliceerde CO₂-voetafdruk tonen
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={d.showComposition ?? false} onChange={e => set('showComposition', e.target.checked)} />
-          Materiaalsamenstelling tonen (tab Versies, samenstelling &amp; CO₂)
-        </label>
->>>>>>> bea7da65d30079726cac3bf4d589b07b8062efb7
         <Field label="Duurzaamheidskenmerken" hint="Eén per regel, bv. Vrij van PFAS. Max. 20." className="md:col-span-2">
           <textarea className={inputCls} rows={3} value={features} onChange={e => setFeatures(e.target.value)} placeholder={'Vrij van PFAS\nReparatie door gebruiker mogelijk'} />
         </Field>
