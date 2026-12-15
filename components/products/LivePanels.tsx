@@ -4,6 +4,7 @@ import { formatDate, kindLabel, statusLabel } from '@/lib/ospi/format'
 import { UploadForm } from '@/app/(app)/documents/UploadForm'
 import { NewBatchForm, NewOfferForm, NewSerialsForm, NewVariantForm, OfferPriceEditor, WithdrawOfferButton, type Axis } from './CreateForms'
 import { BrandMarketsForm, RecommendedPriceEditor } from './PricingPanel'
+import { DocumentVersionRange } from './VersionControls'
 import type { BatchView, DocumentView, OfferView, PassportView, ProductVersionSummary, ProductView, RecommendedPrices, SerialView, StatusChangeView } from '@/lib/ospi/types'
 
 /**
@@ -58,46 +59,6 @@ export function ResponsiveTable({ head, rows }: { head: string[]; rows: React.Re
 }
 
 const linkClass = 'text-sm font-semibold text-brand-700 hover:underline dark:text-brand-200'
-
-export function CertificatesPanel({ productCode, documents, passport }: { productCode: string; documents: DocumentView[]; passport: PassportView | null }) {
-  const certs = documents.filter(d => ['CERTIFICATE', 'DECLARATION_OF_CONFORMITY', 'TEST_REPORT'].includes(d.kind) && !d.removedAt)
-  const data = (passport?.draft?.data ?? passport?.published?.data ?? {}) as Record<string, Record<string, unknown>>
-  const inDpp = (Array.isArray(data.certificates?.certificates) ? data.certificates.certificates : []) as Record<string, string>[]
-  return (
-    <div className="space-y-4">
-      <Card title="Certificaten en verklaringen (documenten)">
-        {certs.length === 0 ? (
-          <Empty>Nog geen certificaten, conformiteitsverklaringen of testrapporten bij dit product.</Empty>
-        ) : (
-          <ResponsiveTable
-            head={['Type', 'Titel', 'Zichtbaar voor', 'Bijgewerkt']}
-            rows={certs.map(d => [
-              kindLabel(d.kind),
-              <a key="t" href={`/api/documents/${d.id}/content`} className="hover:underline">
-                {d.title}
-              </a>,
-              d.audience === 'PUBLIC' ? 'Iedereen' : 'Alleen jouw bedrijf',
-              formatDate(d.updatedAt),
-            ])}
-          />
-        )}
-        <div className="border-t border-slate-200/70 p-4 dark:border-slate-800/70">
-          <UploadForm productCode={productCode} kinds={['CERTIFICATE', 'DECLARATION_OF_CONFORMITY', 'TEST_REPORT']} defaultKind="CERTIFICATE" defaultAudience="PUBLIC" />
-        </div>
-      </Card>
-      <Card title="Certificaten in het productpaspoort">
-        {inDpp.length === 0 ? (
-          <Empty>Het paspoort vermeldt nog geen certificaten. Vul ze in op de tab Compliance &amp; DPP.</Empty>
-        ) : (
-          <ResponsiveTable
-            head={['Type', 'Uitgever', 'Nummer', 'Geldig tot']}
-            rows={inDpp.map(c => [c.type ?? '—', c.issuer ?? '—', c.number ?? '—', c.valid_until ?? '—'])}
-          />
-        )}
-      </Card>
-    </div>
-  )
-}
 
 export function SeriesPanel({
   productId,
@@ -320,7 +281,20 @@ const IMAGE_KINDS = ['IMAGE'] as const
 const FILE_KINDS = ['DATASHEET', 'MANUAL', 'SAFETY_DATA_SHEET', 'DECLARATION_OF_CONFORMITY', 'CERTIFICATE', 'INSTALLATION_GUIDE', 'WARRANTY', 'TEST_REPORT', 'SOFTWARE', 'CAD', 'VIDEO', 'TRAINING', 'OTHER'] as const
 
 /** Product images (documents of kind IMAGE), with an upload form for this product. */
-export function MediaPanel({ productCode, documents, description }: { productCode: string; documents: DocumentView[]; description: string }) {
+export function MediaPanel({
+  productCode,
+  productId,
+  documents,
+  description,
+  maxVersion,
+}: {
+  productCode: string
+  productId: string
+  documents: DocumentView[]
+  description: string
+  /** The highest product version, for "applies to versions" (0: none yet). */
+  maxVersion: number
+}) {
   const images = documents.filter(d => d.kind === 'IMAGE' && !d.removedAt)
   return (
     <div className="space-y-4">
@@ -330,7 +304,8 @@ export function MediaPanel({ productCode, documents, description }: { productCod
         ) : (
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
             {images.map(d => (
-              <a key={d.id} href={`/api/documents/${d.id}/content`} target="_blank" rel="noreferrer" className="group block">
+              <div key={d.id}>
+              <a href={`/api/documents/${d.id}/content`} target="_blank" rel="noreferrer" className="group block">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/api/documents/${d.id}/content`}
@@ -341,6 +316,8 @@ export function MediaPanel({ productCode, documents, description }: { productCod
                 <span className="mt-1 block truncate text-xs text-slate-600 group-hover:underline dark:text-slate-300">{d.title}</span>
                 <span className="block text-[11px] text-slate-400">{d.audience === 'PUBLIC' ? 'Publiek' : 'Afgeschermd'}</span>
               </a>
+              {maxVersion > 0 && <DocumentVersionRange productId={productId} doc={d} maxVersion={maxVersion} />}
+              </div>
             ))}
           </div>
         )}
@@ -364,7 +341,7 @@ export function MediaPanel({ productCode, documents, description }: { productCod
 }
 
 /** Every document of this product, with an upload form that links new files to it. */
-export function DocumentsPanel({ productCode, documents }: { productCode: string; documents: DocumentView[] }) {
+export function DocumentsPanel({ productCode, productId, documents, maxVersion }: { productCode: string; productId: string; documents: DocumentView[]; maxVersion: number }) {
   const files = documents.filter(d => d.kind !== 'IMAGE' && !d.removedAt)
   return (
     <Card title={`Documenten (${files.length})`} action={<Link href="/documents" className={linkClass}>Alle documenten</Link>}>
@@ -372,7 +349,7 @@ export function DocumentsPanel({ productCode, documents }: { productCode: string
         <Empty>Nog geen documenten bij dit product.</Empty>
       ) : (
         <ResponsiveTable
-          head={['Type', 'Titel', 'Taal', 'Zichtbaar voor', 'Bijgewerkt']}
+          head={['Type', 'Titel', 'Taal', 'Zichtbaar voor', 'Productversies', 'Bijgewerkt']}
           rows={files.map(d => [
             kindLabel(d.kind),
             <a key="t" href={`/api/documents/${d.id}/content`} className="hover:underline">
@@ -380,12 +357,16 @@ export function DocumentsPanel({ productCode, documents }: { productCode: string
             </a>,
             (d.language ?? '—').toUpperCase(),
             d.audience === 'PUBLIC' ? 'Iedereen' : 'Alleen jouw bedrijf',
+            maxVersion > 0 ? <DocumentVersionRange key="v" productId={productId} doc={d} maxVersion={maxVersion} /> : 'Alle versies',
             formatDate(d.updatedAt),
           ])}
         />
       )}
       <div className="border-t border-slate-200/70 p-4 dark:border-slate-800/70">
         <p className="mb-2 text-sm font-semibold">Document toevoegen</p>
+        <p className="mb-2 text-xs text-slate-500">
+          Een nieuw document geldt voor alle productversies. Geldt het maar voor sommige (bv. een nieuwe handleiding vanaf versie 3), klik dan op &quot;Alle versies&quot; in de lijst.
+        </p>
         <UploadForm productCode={productCode} kinds={FILE_KINDS} />
       </div>
     </Card>

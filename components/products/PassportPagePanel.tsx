@@ -195,7 +195,7 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
       if (r.ok) router.refresh()
     })
   return (
-    <Card title="Pagina-inhoud" subtitle="Ondertitel, garantie, kernspecificaties, duurzaamheid en onderhoudsplan.">
+    <Card title="Pagina-inhoud" subtitle="Ondertitel, garantie, kernspecificaties, wat er getoond wordt en onderhoudsplan.">
       {msg && <Notice tone={msg.ok ? 'success' : 'error'}>{msg.text}</Notice>}
       <div className="mt-2 grid gap-3 md:grid-cols-2">
         <Field label="Ondertitel" className="md:col-span-2">
@@ -207,21 +207,10 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
         <Field label="Garantie (maanden)" hint="Per exemplaar: vanaf de eerste eigenaar.">
           <input className={inputCls} inputMode="numeric" value={d.warrantyMonths ?? ''} onChange={e => set('warrantyMonths', num(e.target.value))} />
         </Field>
-        <Field label="Verwachte levensduur (jaar)">
-          <input className={inputCls} inputMode="decimal" value={d.expectedLifeYears ?? ''} onChange={e => set('expectedLifeYears', num(e.target.value))} />
-        </Field>
-        <Field label="Repareerbaarheid (0-10)">
-          <input className={inputCls} inputMode="decimal" value={d.repairabilityScore ?? ''} onChange={e => set('repairabilityScore', num(e.target.value))} />
-        </Field>
-        <Field label="Recycleerbaarheid (%)">
-          <input className={inputCls} inputMode="numeric" value={d.recyclabilityPercent ?? ''} onChange={e => set('recyclabilityPercent', num(e.target.value))} />
-        </Field>
-        <Field label="Gerecycleerd materiaal (%)">
-          <input className={inputCls} inputMode="numeric" value={d.recycledContentPercent ?? ''} onChange={e => set('recycledContentPercent', num(e.target.value))} />
-        </Field>
-        <Field label="Einde levensduur en recyclage" className="md:col-span-2">
-          <textarea className={inputCls} rows={2} value={d.endOfLife ?? ''} onChange={e => set('endOfLife', e.target.value)} placeholder="Hoe lever je het product in, wat gebeurt ermee?" />
-        </Field>
+        <p className="text-xs text-slate-500 md:col-span-2">
+          Levensduur, repareerbaarheid, recycleerbaarheid, gerecycleerd materiaal, energieklasse en einde levensduur vul je één keer in op de tab Paspoort (DPP).
+          De pagina toont ze automatisch.
+        </p>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={d.showSpecifications} onChange={e => set('showSpecifications', e.target.checked)} />
           Alle attributen tonen als specificaties
@@ -232,7 +221,7 @@ function DetailsCard({ productId, details, attributes }: { productId: string; de
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={d.showComposition ?? false} onChange={e => set('showComposition', e.target.checked)} />
-          Materiaalsamenstelling tonen (tabblad Samenstelling &amp; CO₂)
+          Materiaalsamenstelling tonen (tab Versies, samenstelling &amp; CO₂)
         </label>
         <Field label="Duurzaamheidskenmerken" hint="Eén per regel, bv. Vrij van PFAS. Max. 20." className="md:col-span-2">
           <textarea className={inputCls} rows={3} value={features} onChange={e => setFeatures(e.target.value)} placeholder={'Vrij van PFAS\nReparatie door gebruiker mogelijk'} />

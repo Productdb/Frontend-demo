@@ -2,14 +2,16 @@ import { notFound } from 'next/navigation'
 import { ProductDetailView, type TabKey } from '@/components/products/ProductDetailView'
 import { AttributeEditor } from '@/components/products/AttributeEditor'
 import { PassportPanel } from '@/components/products/PassportPanel'
-import { AuditPanel, CertificatesPanel, DistributionPanel, DocumentsPanel, MediaPanel, SeriesPanel } from '@/components/products/LivePanels'
+import { AuditPanel, DistributionPanel, DocumentsPanel, MediaPanel, SeriesPanel } from '@/components/products/LivePanels'
 import { ContentManager, StatusControl } from '@/components/products/ProductContent'
 import { PassportPagePanel } from '@/components/products/PassportPagePanel'
 import { FootprintPanel } from '@/components/products/FootprintPanel'
+import { CertificatesManager } from '@/components/products/VersionControls'
 import { ospi, ospiOrNull, softly } from '@/lib/ospi/server'
 import { editableAttributes, toProductDetail } from '@/lib/ospi/productDetail'
 import { loadEnumOptions, saveProduct } from './actions'
 import type {
+  CertificateView,
   BatchView,
   CalculationView,
   CompositionView,
@@ -75,12 +77,14 @@ export default async function ProductDetailPage({
     softly<RelationshipView[] | null>(ospi(`/api/v1/products/${pid}/relationships`), null),
   ])
   // Composition per revision and the CO₂e calculation (ADR-R029, ADR-R031).
-  const [revisions, inputs, calculations, factors] = await Promise.all([
+  const [revisions, inputs, calculations, factors, certificates] = await Promise.all([
     softly<RevisionView[] | null>(ospi(`/api/v1/products/${pid}/revisions`), null),
     softly<InputsView | null>(ospi(`/api/v1/products/${pid}/calculation-inputs`), null),
     softly<CalculationView[] | null>(ospi(`/api/v1/products/${pid}/calculations`), null),
     softly<EmissionFactor[]>(ospi(`/api/v1/emission-factors`), []),
+    softly<CertificateView[] | null>(ospi(`/api/v1/certificates`, { query: { productId: pid } }), null),
   ])
+  const maxVersion = Math.max(0, ...(revisions ?? []).map(r => r.number))
   const currentRev = revisions?.find(r => r.current) ?? null
   const draftRev = revisions?.find(r => r.status === 'DRAFT') ?? null
   const [currentComposition, draftComposition] = await Promise.all([
@@ -115,14 +119,14 @@ export default async function ProductDetailPage({
       <p className="font-semibold">Product geregistreerd. Vul het nu verder aan:</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
         <li>
-          <span className="font-semibold">Attributes</span>: de {rows.length} attributen die categorie {product.categoryCode} vraagt
+          <span className="font-semibold">Attributen</span>: de {rows.length} attributen die categorie {product.categoryCode} vraagt
           {rows.some(r => r.requirement === 'REQUIRED') ? ', te beginnen met de verplichte' : ''}.
         </li>
         <li>
-          <span className="font-semibold">Compliance &amp; DPP</span>: maak het productpaspoort aan, vul het in en publiceer het.
+          <span className="font-semibold">Paspoort (DPP)</span>: maak het productpaspoort aan, vul het in en publiceer het.
         </li>
         <li>
-          <span className="font-semibold">Documents</span> en <span className="font-semibold">Certificates</span>: datasheets, handleidingen en certificaten.
+          <span className="font-semibold">Documenten</span> en <span className="font-semibold">Certificaten</span>: datasheets, handleidingen en certificaten.
         </li>
       </ol>
     </div>
@@ -148,7 +152,7 @@ export default async function ProductDetailPage({
           />
         ),
         compliance: <PassportPanel productId={pid} passport={passport} profile={profile} />,
-        media: <MediaPanel productCode={product.ospiId} documents={documents} description={product.description ?? ''} />,
+        media: <MediaPanel productCode={product.ospiId} productId={pid} documents={documents} description={product.description ?? ''} maxVersion={maxVersion} />,
         content: (
           <ContentManager
             productId={pid}
@@ -189,8 +193,15 @@ export default async function ProductDetailPage({
             factors={factors}
           />
         ),
-        documents: <DocumentsPanel productCode={product.ospiId} documents={documents} />,
-        certificates: <CertificatesPanel productCode={product.ospiId} documents={documents} passport={passport} />,
+        documents: <DocumentsPanel productCode={product.ospiId} productId={pid} documents={documents} maxVersion={maxVersion} />,
+        certificates: (
+          <CertificatesManager
+            productId={pid}
+            certificates={certificates}
+            evidence={documents.filter(d => !d.removedAt && ['CERTIFICATE', 'DECLARATION_OF_CONFORMITY', 'TEST_REPORT'].includes(d.kind))}
+            maxVersion={maxVersion}
+          />
+        ),
         variants: (
           <SeriesPanel
             productId={pid}

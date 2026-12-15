@@ -94,6 +94,8 @@ const statusLabels: Record<string, string> = {
  * The product's Digital Product Passport: create it, fill the profile's fields (saved to the
  * draft), see what is still missing and publish.
  */
+const HIDDEN_SECTIONS = new Set(['certificates', 'documentation'])
+
 export function PassportPanel({
   productId,
   passport,
@@ -156,7 +158,8 @@ export function PassportPanel({
 
   const data = (passport.draft?.data ?? passport.published?.data ?? {}) as Record<string, Record<string, unknown>>
   const v = passport.validation
-  const sections = profile?.definition.sections ?? []
+  // Certificates and documents have their own tabs; the passport page shows them from there.
+  const sections = (profile?.definition.sections ?? []).filter(s => !HIDDEN_SECTIONS.has(s.key))
   const keyOf = (s: string, f: string) => `${s}.${f}`
   const changed = sections.flatMap(s =>
     s.fields
@@ -237,6 +240,11 @@ export function PassportPanel({
         {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
         {notice && <p className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
       </div>
+
+      <p className="surface p-4 text-sm text-slate-600 dark:text-slate-300">
+        Certificaten en documenten beheer je in de tabs Certificaten en Documenten: de paspoortpagina toont ze automatisch, per productversie. Duurzaamheidscijfers die je hier invult
+        (recyclage, energieklasse, CO₂, repareerbaarheid) verschijnen op de paspoortpagina onder Duurzaamheid.
+      </p>
 
       {sections.length === 0 && (
         <div className="surface p-4 text-sm text-slate-600 dark:text-slate-300">Het DPP-profiel kon niet geladen worden.</div>

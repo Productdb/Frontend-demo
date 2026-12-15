@@ -273,8 +273,36 @@ export type DocumentView = {
   sortOrder?: number | null
   replacedBy?: string | null
   replacesId?: string | null
+  /** Product versions it applies to (null = open on that side). */
+  revisionFrom?: number | null
+  revisionTo?: number | null
   createdAt: string
   updatedAt: string
+}
+
+/** A certificate record (OSPI /certificates): what the passport page shows under Certificaten. */
+export type CertificateView = {
+  id: string
+  productId?: string | null
+  batchId?: string | null
+  serialId?: string | null
+  documentId?: string | null
+  kind: string
+  scheme: string
+  issuer?: string | null
+  reference?: string | null
+  scope?: string | null
+  issuedOn?: string | null
+  validFrom?: string | null
+  validUntil?: string | null
+  statedBy: 'SELF_DECLARED' | 'THIRD_PARTY' | string
+  visibility: 'PRIVATE' | 'PARTNERS' | 'PUBLIC' | string
+  status: string
+  revisionFrom?: number | null
+  revisionTo?: number | null
+  evidenceUrl?: string | null
+  version: number
+  createdAt: string
 }
 
 export type DocumentPage = { data: DocumentView[]; meta: PageMeta }
@@ -705,6 +733,10 @@ export type CalculationView = {
   methodology: string
   lines: { source: string; name: string; quantity?: number | null; unit?: string | null; contribution?: number | null; status: string; reason?: string | null }[]
   missing: { source: string; name: string; reason?: string | null }[]
+  /** Per life-cycle stage: INCLUDED, EXCLUDED (with reason) or UNKNOWN (ADR-R050). */
+  stages?: { stage: string; status: 'INCLUDED' | 'EXCLUDED' | 'UNKNOWN' | string; result: number; missing: number; reason?: string | null }[] | null
+  /** CRADLE_TO_GRAVE, CRADLE_TO_GATE or PARTIAL. */
+  boundary?: string | null
   calculatedAt: string
   publishedAt?: string | null
 }
