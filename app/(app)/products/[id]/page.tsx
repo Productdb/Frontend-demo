@@ -130,6 +130,9 @@ export default async function ProductDetailPage({
             images={documents
               .filter(d => d.kind === 'IMAGE' && !d.removedAt && d.audience === 'PUBLIC' && d.publicUrl)
               .map(d => ({ name: d.title, url: d.publicUrl as string }))}
+            files={documents
+              .filter(d => d.kind !== 'IMAGE' && !d.removedAt && d.audience === 'PUBLIC' && d.publicUrl)
+              .map(d => ({ title: d.title, url: d.publicUrl as string }))}
           />
         ),
         documents: <DocumentsPanel productCode={product.ospiId} documents={documents} />,
