@@ -600,20 +600,12 @@ export type PageDetails = {
   subtitle?: string | null
   series?: string | null
   warrantyMonths?: number | null
-  expectedLifeYears?: number | null
   highlightAttributes: string[]
   showSpecifications: boolean
-  recyclabilityPercent?: number | null
-  recycledContentPercent?: number | null
-  repairabilityScore?: number | null
-  showCarbonFootprint: boolean
-  endOfLife?: string | null
   maintenancePlan: MaintenanceTask[]
   /** Short statements, e.g. "Vrij van PFAS" (ADR-R362). */
   sustainabilityFeatures?: string[]
   links?: PageLink[]
-  /** Show the composition of the current published revision on the page. */
-  showComposition?: boolean
   food?: FoodInfo | null
   careInstructions?: string[]
   updatedAt?: string | null
