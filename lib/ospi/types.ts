@@ -383,6 +383,8 @@ export type PassportView = {
   profile: { code: string; version: number }
   discoverable: boolean
   publicUrl: string
+  /** Link by OSPI code ({pages domain}/{code}); what the QR code carries. */
+  codeUrl?: string
   draft?: PassportVersionView | null
   published?: PassportVersionView | null
   validation?: {
@@ -432,6 +434,8 @@ export type SerialView = {
   number: string
   reference: string
   serialReference?: string | null
+  /** The item's own claimable OSPI code. */
+  ospiCode?: string
   batchNumber?: string | null
   producedAt?: string | null
   createdAt: string

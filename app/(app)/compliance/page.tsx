@@ -83,7 +83,7 @@ export default async function CompliancePage() {
                 <td className={cellCls}>
                   <Badge tone={st.tone}>{st.label}</Badge>
                   {passport?.published && (
-                    <a href={passport.publicUrl} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-brand-700 hover:underline dark:text-brand-200">
+                    <a href={passport.codeUrl ?? passport.publicUrl} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-brand-700 hover:underline dark:text-brand-200">
                       Publieke pagina
                     </a>
                   )}

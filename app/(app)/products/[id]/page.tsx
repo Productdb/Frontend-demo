@@ -172,7 +172,7 @@ export default async function ProductDetailPage({
           <PassportPagePanel
             productId={pid}
             productCode={product.ospiId}
-            publicUrl={passport?.published ? passport.publicUrl : null}
+            publicUrl={passport?.published ? passport.codeUrl ?? passport.publicUrl : null}
             details={pageDetails}
             documents={documents}
             relationships={relationships}
